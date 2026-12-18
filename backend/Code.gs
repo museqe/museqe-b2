@@ -498,3 +498,27 @@ function testReminder() {
   });
   console.log(res.getResponseCode() + ' ' + res.getContentText());
 }
+
+/** Проверка ключей из редактора: бот отвечает, Claude разбирает предложение. Секреты в журнал не пишет. */
+function testSetup() {
+  const p = props_();
+  const bot = UrlFetchApp.fetch('https://api.telegram.org/bot' + p.getProperty('BOT_TOKEN') + '/getMe',
+    { muteHttpExceptions: true });
+  let name = '';
+  try { name = JSON.parse(bot.getContentText()).result.username; } catch (e) {}
+  console.log('Бот: ' + bot.getResponseCode() + (name ? ' @' + name : ''));
+  console.log('Владелец: ' + (p.getProperty('OWNER_ID') ? 'записан' : 'ещё не входил через бота'));
+
+  const sheet = ss_().getSheetByName(SHEETS.mistakes);
+  const before = sheet.getLastRow();
+  const res = check_({
+    ru: 'Я уже отправил отчёт вчера.',
+    ref: 'I already sent the report yesterday.',
+    answer: 'I have already send the report yesterday.',
+    focus: 'tenses'
+  });
+  if (res.ok && sheet.getLastRow() === before + 1) sheet.deleteRow(before + 1);
+  delete res.stats;
+  console.log('Claude (' + (p.getProperty('AI_MODEL') || DEFAULT_MODEL) + '): ' + JSON.stringify(res, null, 2));
+  console.log('Расход за сегодня: ' + p.getProperty('CHECKS'));
+}
