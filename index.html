@@ -38,6 +38,15 @@
       <button class="primary" id="startTrain">Строить предложения</button>
     </div>
 
+    <div class="block hidden" id="freeBlock">
+      <div class="blockhead">Свободный ответ</div>
+      <div class="hero small">
+        <div class="big"><span id="freeDone">0</span><span class="of"> / <span id="freeGoal">2</span></span></div>
+        <p id="freeText">ответов сегодня</p>
+      </div>
+      <button class="primary" id="startFree">Отвечать на вопросы</button>
+    </div>
+
     <div class="block">
       <div class="blockhead">Фразы</div>
       <div class="hero small">
@@ -102,13 +111,15 @@
     <div class="card">
       <div class="situation" id="tFocus"></div>
       <div class="prompt" id="tPrompt"></div>
+      <div class="hint sub hidden" id="tSub"></div>
+      <button class="speak hidden" id="tListen">Прослушать вопрос</button>
 
       <div class="reveal" id="tInputBox">
-        <label class="field" for="tAnswer">Твой вариант по-английски</label>
+        <label class="field" for="tAnswer" id="tAnswerLabel">Твой вариант по-английски</label>
         <textarea id="tAnswer" lang="en" rows="3" autocapitalize="sentences" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
         <button class="primary" id="tCheck">Проверить</button>
         <div class="hint split">
-          <span>Скажи вслух: микрофон на английской клавиатуре</span>
+          <span id="tHintText">Скажи вслух: микрофон на английской клавиатуре</span>
           <button class="ghost" id="tSkip">Не знаю</button>
         </div>
       </div>
@@ -148,6 +159,8 @@
     <h3>Настройки</h3>
     <label class="field" for="sentPerDay">Предложений в день</label>
     <input type="number" id="sentPerDay" min="1" max="30" inputmode="numeric">
+    <label class="field" for="freePerDay">Свободных ответов в день (0 — не входит в норму)</label>
+    <input type="number" id="freePerDay" min="0" max="10" inputmode="numeric">
     <label class="field" for="newPerDay">Новых фраз в день</label>
     <input type="number" id="newPerDay" min="1" max="50" inputmode="numeric">
     <label class="field" for="remindHours">Часы напоминаний бота, через запятую</label>
@@ -164,6 +177,7 @@
 </div>
 
 <script src="config.js"></script>
+<script src="questions.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

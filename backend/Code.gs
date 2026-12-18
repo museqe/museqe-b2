@@ -1,5 +1,5 @@
 /**
- * Business English — бэкенд (Apps Script web app). v1.2
+ * Business English — бэкенд (Apps Script web app). v1.3
  *
  * Свойства скрипта (Настройки проекта → Свойства скрипта):
  *   BOT_TOKEN          — токен бота из @BotFather
@@ -160,11 +160,12 @@ function readTasks_() {
 
 /* ---------- прогресс ---------- */
 
-function emptyProgress_() { return { cards: {}, meta: { day: '', newToday: 0, cardsToday: 0, sentToday: 0 } }; }
+function emptyProgress_() { return { cards: {}, meta: { day: '', newToday: 0, cardsToday: 0, sentToday: 0, freeToday: 0 } }; }
 
 function normMeta_(m) {
   m = m || {};
-  return { day: str_(m.day), newToday: Number(m.newToday) || 0, cardsToday: Number(m.cardsToday) || 0, sentToday: Number(m.sentToday) || 0 };
+  return { day: str_(m.day), newToday: Number(m.newToday) || 0, cardsToday: Number(m.cardsToday) || 0,
+    sentToday: Number(m.sentToday) || 0, freeToday: Number(m.freeToday) || 0 };
 }
 
 function readProgress_() {
@@ -208,7 +209,8 @@ function merge_(a, b) {
   const am = normMeta_(a.meta), bm = normMeta_(b.meta);
   if (am.day === bm.day) {
     out.meta = { day: am.day, newToday: Math.max(am.newToday, bm.newToday),
-      cardsToday: Math.max(am.cardsToday, bm.cardsToday), sentToday: Math.max(am.sentToday, bm.sentToday) };
+      cardsToday: Math.max(am.cardsToday, bm.cardsToday), sentToday: Math.max(am.sentToday, bm.sentToday),
+      freeToday: Math.max(am.freeToday, bm.freeToday) };
   } else {
     out.meta = dayTime_(bm.day) > dayTime_(am.day) ? bm : am;
   }
@@ -310,6 +312,20 @@ const CHECK_SYSTEM = [
   '- comment: one short sentence in Russian only when there is something useful to add that the errors do not cover; otherwise an empty string.'
 ].join('\n');
 
+/** Свободный ответ: вопрос по-английски, ученик отвечает своими словами в 2–4 предложениях. */
+const FREE_SYSTEM = [
+  'You are an English tutor for one adult learner. He is a native Russian speaker at A2+/B1 level who needs spoken English for work: calls, messages, interviews, presentations.',
+  'He is asked a question in English and answers in his own words, usually two to four sentences, by voice dictation. Ignore spelling, capitalisation and punctuation entirely and never list them as errors. Dictation sometimes mishears a word: if a word makes no sense but sounds like one that fits, assume the fitting word.',
+  'There is no reference answer. Judge only the English, not the content: any answer that addresses the question is acceptable, and invented facts are fine.',
+  'His known weak areas are tenses, verb patterns (what follows a verb), conditionals, time prepositions, quantifiers and articles. He tends to translate Russian structures word for word.',
+  'Return:',
+  '- score: 2 if the answer addresses the question and a listener would notice no errors; 1 if it is fully understandable and the only problems are small ones (an article, a preposition, a slightly unnatural word); 0 if there is a structural error (wrong tense, wrong verb pattern, wrong conditional form, missing subject or object), if a listener would struggle to follow it, if it does not answer the question, or if it is a single short sentence that avoids the question.',
+  '- corrected: his whole answer with the minimum changes needed to make it correct. Keep his wording and his ideas wherever they are acceptable, so he can see exactly what changed. If score is 2, repeat his answer with normal capitalisation and punctuation.',
+  '- natural: how a fluent colleague would say the same thing in a work conversation, in about the same length, only if it differs meaningfully from corrected; otherwise an empty string.',
+  '- errors: at most four, the most important first, none if score is 2. For each: wrong is the exact fragment from his answer, right is the fix, rule is one short sentence in Russian explaining why (a practical rule of thumb, no terminology beyond tense names), category is the closest match.',
+  '- comment: one short sentence in Russian with the single most useful thing to do differently next time, or what to add if the answer was too short; an empty string if there is nothing to add.'
+].join('\n');
+
 const CHECK_SCHEMA = {
   type: 'object',
   properties: {
@@ -339,9 +355,12 @@ const CHECK_SCHEMA = {
 function check_(req) {
   const key = props_().getProperty('ANTHROPIC_API_KEY');
   if (!key) return { ok: false, error: 'no_key' };
-  const ru = str_(req.ru), ref = str_(req.ref), answer = str_(req.answer), focus = str_(req.focus);
+  const free = req.mode === 'free';
+  // В свободном ответе ru — это вопрос, эталона нет.
+  const ru = str_(free ? req.question : req.ru), ref = free ? '' : str_(req.ref), answer = str_(req.answer);
+  const focus = free ? 'free' : str_(req.focus);
   if (!ru || !answer) return { ok: false, error: 'empty' };
-  if (ru.length > 600 || ref.length > 600 || answer.length > 1000) return { ok: false, error: 'too_long' };
+  if (ru.length > 600 || ref.length > 600 || answer.length > (free ? 2500 : 1000)) return { ok: false, error: 'too_long' };
 
   const p = props_();
   const today = dayKey_(new Date());
@@ -367,11 +386,12 @@ function check_(req) {
   const body = {
     model: model,
     max_tokens: 16000,
-    system: CHECK_SYSTEM,
+    system: free ? FREE_SYSTEM : CHECK_SYSTEM,
     output_config: { effort: EFFORT, format: { type: 'json_schema', schema: CHECK_SCHEMA } },
     messages: [{
       role: 'user',
-      content: 'Russian sentence: ' + ru + '\nReference translation: ' + ref + '\nLearner\'s answer: ' + answer
+      content: free ? 'Question: ' + ru + '\nLearner\'s answer: ' + answer
+        : 'Russian sentence: ' + ru + '\nReference translation: ' + ref + '\nLearner\'s answer: ' + answer
     }]
   };
   if (withFallback) body.fallbacks = 'default';
@@ -422,7 +442,7 @@ function remind() {
   if (doneDays_()[day]) return;
   const streak = streak_();
   let text;
-  if (n === 0) text = 'Английский на сегодня: предложения и фразы, минут десять.';
+  if (n === 0) text = 'Английский на сегодня: предложения, свободный ответ и фразы, минут пятнадцать.';
   else if (n < hours.length - 1) text = 'Сегодняшняя норма по английскому ещё не закрыта.';
   else text = 'Последнее напоминание на сегодня: английский не сделан.' +
     (streak ? ' Серия ' + streak + ' дн. обнулится.' : '');

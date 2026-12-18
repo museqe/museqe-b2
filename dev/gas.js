@@ -84,6 +84,14 @@ function load(opts){
 function defaultFetch(url, body){
   if(url.indexOf("api.telegram.org") >= 0) return { body: { ok: true } };
   const text = body.messages[0].content;
+  if(text.indexOf("Question: ") === 0){
+    const a = (/Learner's answer: ([\s\S]*)/.exec(text) || [])[1] || "";
+    const ok = a.split(/\s+/).length >= 8;
+    const r = ok ? { score: 2, corrected: a, natural: "", errors: [], comment: "" }
+      : { score: 0, corrected: a, natural: "", comment: "Тестовая заглушка: ответ слишком короткий.",
+          errors: [{ wrong: a, right: a, rule: "Тестовое правило.", category: "verb_patterns" }] };
+    return { body: { model: body.model, usage: { input_tokens: 900, output_tokens: 600 }, stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(r) }] } };
+  }
   const ref = (/Reference translation: (.*)/.exec(text) || [])[1] || "";
   const ans = (/Learner's answer: ([\s\S]*)/.exec(text) || [])[1] || "";
   const norm = s => s.toLowerCase().replace(/[^a-z0-9' ]/g, "").replace(/\s+/g, " ").trim();

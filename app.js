@@ -5,7 +5,8 @@ const CFG = window.APP_CONFIG || {};
 const DAY = 86400000;
 const $ = id => document.getElementById(id);
 const IS_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const API = CFG.api || (IS_LOCAL ? "/api" : "");
+// На локальном стенде всегда свой /api, чтобы тесты не ходили в боевой бэкенд.
+const API = IS_LOCAL ? "/api" : (CFG.api || "");
 const TG_LAUNCH = /tgWebAppData=/.test(location.hash);
 let tg = null;
 
@@ -34,13 +35,15 @@ function plural(n, one, few, many){
   if(b > 1 && b < 5) return few;
   return many;
 }
-function emptyProgress(){ return { cards:{}, meta:{ day:"", newToday:0, cardsToday:0, sentToday:0 } }; }
+function emptyProgress(){ return { cards:{}, meta:{ day:"", newToday:0, cardsToday:0, sentToday:0, freeToday:0 } }; }
 function normMeta(m){
   m = m || {};
-  return { day: m.day || "", newToday: +m.newToday || 0, cardsToday: +m.cardsToday || 0, sentToday: +m.sentToday || 0 };
+  return { day: m.day || "", newToday: +m.newToday || 0, cardsToday: +m.cardsToday || 0, sentToday: +m.sentToday || 0, freeToday: +m.freeToday || 0 };
 }
 
-let settings = Object.assign({ newPerDay: 8, sentPerDay: 5 }, lsGet("settings", {}));
+let settings = Object.assign({ newPerDay: 8, sentPerDay: 5, freePerDay: 2 }, lsGet("settings", {}));
+// Вопросы «Свободного ответа» лежат в questions.js; прогресс по ним — в том же progress.cards, id "q…".
+const questions = (window.QUESTIONS || []).filter(x => x && x.q).map(x => ({ id: hash(x.q, "q"), q: x.q, ru: x.ru || "", topic: x.topic || "" }));
 let deck = lsGet("deck", []);
 let tasks = lsGet("tasks", []);
 let server = lsGet("server", { stats:{}, streak:0, remindHours:"9,14,20" });
@@ -62,7 +65,8 @@ function merge(a, b){
   const am = normMeta(a.meta), bm = normMeta(b.meta);
   if(am.day === bm.day){
     out.meta = { day: am.day, newToday: Math.max(am.newToday, bm.newToday),
-      cardsToday: Math.max(am.cardsToday, bm.cardsToday), sentToday: Math.max(am.sentToday, bm.sentToday) };
+      cardsToday: Math.max(am.cardsToday, bm.cardsToday), sentToday: Math.max(am.sentToday, bm.sentToday),
+      freeToday: Math.max(am.freeToday, bm.freeToday) };
   } else out.meta = dayTime(bm.day) > dayTime(am.day) ? bm : am;
   return out;
 }
@@ -71,7 +75,7 @@ function merge(a, b){
 function authObj(){
   if(tg && tg.initData) return { initData: tg.initData };
   if(appKey) return { key: appKey };
-  return IS_LOCAL && !CFG.api ? { key: "dev" } : null;
+  return IS_LOCAL ? { key: "dev" } : null;
 }
 async function api(body, ms){
   const ctl = new AbortController();
@@ -98,7 +102,7 @@ function dayReport(){
   return { key: progress.meta.day, cards: progress.meta.cardsToday, sentences: progress.meta.sentToday, done: normDone() };
 }
 function normDone(){
-  return progress.meta.sentToday >= settings.sentPerDay && buildQueue(true).length === 0;
+  return sentLeft() === 0 && freeLeft() === 0 && buildQueue(true).length === 0;
 }
 
 let syncing = false, dirty = false, syncTimer = null, lastSync = 0;
@@ -154,7 +158,7 @@ document.addEventListener("visibilitychange", () => {
 
 /* ---------- scheduling (упрощённый SM-2, как в эталоне) ---------- */
 function resetDay(){
-  if(progress.meta.day !== todayKey()){ progress.meta = { day: todayKey(), newToday:0, cardsToday:0, sentToday:0 }; }
+  if(progress.meta.day !== todayKey()){ progress.meta = { day: todayKey(), newToday:0, cardsToday:0, sentToday:0, freeToday:0 }; }
 }
 function nextState(s, g){
   const now = Date.now();
@@ -185,14 +189,24 @@ function buildQueue(all){
   return due.concat(fresh);
 }
 function sentLeft(){ resetDay(); return Math.max(0, settings.sentPerDay - progress.meta.sentToday); }
-function buildTrainQueue(){
+function freeLeft(){ resetDay(); return questions.length ? Math.max(0, settings.freePerDay - progress.meta.freeToday) : 0; }
+// Очередь тренажёра: просроченные, затем новые, затем те, чей срок ещё не подошёл.
+function pickQueue(list, n){
   const now = Date.now();
-  const n = sentLeft() || settings.sentPerDay;
-  const seen = tasks.filter(t => progress.cards[t.id]).sort((a,b) => progress.cards[a.id].due - progress.cards[b.id].due);
+  const seen = list.filter(t => progress.cards[t.id]).sort((a,b) => progress.cards[a.id].due - progress.cards[b.id].due);
   const due = seen.filter(t => progress.cards[t.id].due <= now);
-  const fresh = tasks.filter(t => !progress.cards[t.id]);
+  const fresh = list.filter(t => !progress.cards[t.id]);
   const later = seen.filter(t => progress.cards[t.id].due > now);
   return due.concat(fresh, later).slice(0, n);
+}
+function buildTrainQueue(){ return pickQueue(tasks, sentLeft() || settings.sentPerDay); }
+function buildFreeQueue(){ return pickQueue(questions, freeLeft() || settings.freePerDay || 2); }
+function leftParts(){
+  const a = [], s = sentLeft(), f = freeLeft(), c = buildQueue(true).length;
+  if(s) a.push(s + " " + plural(s, "предложение", "предложения", "предложений"));
+  if(f) a.push(f + " " + plural(f, "свободный ответ", "свободных ответа", "свободных ответов"));
+  if(c) a.push(c + " " + plural(c, "фраза", "фразы", "фраз"));
+  return a.join(", ");
 }
 
 /* ---------- render ---------- */
@@ -224,14 +238,21 @@ function updateStats(){
   $("startTrain").textContent = !tasks.length ? "Нет заданий" : left ? "Строить предложения" : "Ещё " + settings.sentPerDay;
   $("startTrain").classList.toggle("alt", !left && !!tasks.length);
 
+  const fDone = progress.meta.freeToday, fLeft = freeLeft();
+  $("freeBlock").classList.toggle("hidden", !questions.length);
+  $("freeDone").textContent = fDone;
+  $("freeGoal").textContent = settings.freePerDay;
+  $("freeText").textContent = plural(fDone, "ответ", "ответа", "ответов") + " сегодня";
+  $("startFree").textContent = fLeft ? "Отвечать на вопросы" : "Ещё вопрос";
+  $("startFree").classList.toggle("alt", !fLeft);
+
   const st = $("streak"); st.textContent = "";
   const b = document.createElement("b");
   const streak = server.streak || 0;
   b.textContent = streak ? "Серия: " + streak + " " + plural(streak, "день", "дня", "дней") : "Серии пока нет";
   st.appendChild(b);
-  const allQ = buildQueue(true).length;
-  st.appendChild(document.createTextNode(normDone() ? " · норма на сегодня выполнена"
-    : " · осталось: " + left + " " + plural(left, "предложение", "предложения", "предложений") + ", " + allQ + " " + plural(allQ, "фраза", "фразы", "фраз")));
+  const rest = leftParts();
+  st.appendChild(document.createTextNode(rest ? " · осталось: " + rest : " · норма на сегодня выполнена"));
 
   const stats = server.stats || {};
   const top = Object.keys(stats).filter(c => stats[c] > 0).sort((a,b) => stats[b] - stats[a]).slice(0, 4);
@@ -311,16 +332,23 @@ function rate(g){
 }
 function finish(kind){
   speechStop();
-  const left = sentLeft(), cardsLeft = buildQueue(true).length;
+  const rest = leftParts();
+  let title, head, tail;
   if(kind === "cards"){
     $("bar").style.width = "100%";
-    $("doneTitle").textContent = left ? "Фразы повторены" : "На сегодня всё";
-    $("doneText").textContent = "Пройдено карточек: " + doneCount + "." + (left ? " Осталось построить " + left + " " + plural(left, "предложение", "предложения", "предложений") + "." : " Следующее повторение появится само, когда подойдёт срок.");
+    title = "Фразы повторены"; head = "Пройдено карточек: " + doneCount + ".";
+    tail = " Следующее повторение появится само, когда подойдёт срок.";
+  } else if(tMode === "free"){
+    $("tBar").style.width = "100%";
+    title = "Ответы разобраны"; head = "Разобрано ответов: " + tDone + ".";
+    tail = " Вопросы с ошибками вернутся на повторение сами.";
   } else {
     $("tBar").style.width = "100%";
-    $("doneTitle").textContent = cardsLeft || left ? "Предложения готовы" : "На сегодня всё";
-    $("doneText").textContent = "Разобрано предложений: " + tDone + "." + (cardsLeft ? " Осталось повторить " + cardsLeft + " " + plural(cardsLeft, "фразу", "фразы", "фраз") + "." : " Ошибочные вернутся на повторение сами.");
+    title = "Предложения готовы"; head = "Разобрано предложений: " + tDone + ".";
+    tail = " Ошибочные вернутся на повторение сами.";
   }
+  $("doneTitle").textContent = rest ? title : "На сегодня всё";
+  $("doneText").textContent = head + (rest ? " Осталось на сегодня: " + rest + "." : tail);
   show("done");
   sync();
 }
@@ -332,30 +360,44 @@ $("exit").onclick = goHome;
 $("back").onclick = goHome;
 
 /* ---------- sentence trainer ---------- */
-let tQueue = [], tTotal = 0, tDone = 0, tCur = null, tGrade = null, tBusy = false, tSeen = {}, tSpeakText = "";
-function startTrain(){
-  tQueue = buildTrainQueue(); tTotal = tQueue.length; tDone = 0; tSeen = {};
+// Один экран на два упражнения: tMode "sent" — перевод предложения, "free" — свободный ответ на вопрос.
+let tQueue = [], tTotal = 0, tDone = 0, tCur = null, tGrade = null, tBusy = false, tSeen = {}, tSpeakText = "", tMode = "sent";
+function startTrain(mode){
+  tMode = mode === "free" ? "free" : "sent";
+  tQueue = tMode === "free" ? buildFreeQueue() : buildTrainQueue(); tTotal = tQueue.length; tDone = 0; tSeen = {};
   if(!tTotal) return;
   show("train"); nextTask();
 }
 function nextTask(){
   if(!tQueue.length){ finish("train"); return; }
   tCur = tQueue.shift(); tGrade = null;
-  $("tFocus").textContent = "Переведи на английский · " + (CATS[tCur.focus] || CATS.other);
-  $("tPrompt").textContent = tCur.ru;
+  const free = tMode === "free";
+  $("tFocus").textContent = free ? "Ответь по-английски, 2–4 предложения" + (tCur.topic ? " · " + tCur.topic : "")
+    : "Переведи на английский · " + (CATS[tCur.focus] || CATS.other);
+  $("tPrompt").textContent = free ? tCur.q : tCur.ru;
+  $("tPrompt").lang = free ? "en" : "ru";
+  $("tSub").textContent = free ? tCur.ru : "";
+  $("tSub").classList.toggle("hidden", !free || !tCur.ru);
+  $("tListen").classList.toggle("hidden", !free);
+  $("tAnswerLabel").textContent = free ? "Твой ответ по-английски" : "Твой вариант по-английски";
+  $("tAnswer").rows = free ? 6 : 3;
+  $("tHintText").textContent = free ? "Говори вслух, своими словами: микрофон на английской клавиатуре" : "Скажи вслух: микрофон на английской клавиатуре";
+  $("tSkip").textContent = free ? "Другой вопрос" : "Не знаю";
   $("tAnswer").value = "";
   $("tInputBox").classList.remove("hidden");
   ["tResult","tNextBox","tRate"].forEach(id => $(id).classList.add("hidden"));
   $("tCheck").disabled = false; $("tCheck").textContent = "Проверить";
   $("tCount").textContent = tDone + " / " + tTotal;
   $("tBar").style.width = (tTotal ? tDone/tTotal*100 : 0) + "%";
+  if(free) speak(tCur.q);
 }
 function showResult(o){
-  // o: { score, verdict, mine, corrected, natural, errors, note, self }
+  // o: { score, verdict, mine, corrected, natural, errors, note, self, quiet }
   $("tInputBox").classList.add("hidden");
   const v = $("tVerdict"); v.textContent = o.verdict; v.className = "verdict v" + o.score;
   $("tMine").textContent = o.mine || ""; $("tMine").classList.toggle("hidden", !o.mine);
   $("tCorrected").textContent = o.corrected;
+  $("tCorrected").classList.toggle("long", tMode === "free");
   $("tNatural").textContent = o.natural ? "Естественнее: " + o.natural : "";
   $("tNatural").classList.toggle("hidden", !o.natural);
   const ul = $("tErrors"); ul.innerHTML = "";
@@ -380,9 +422,15 @@ function showResult(o){
     $("tNextBox").classList.remove("hidden");
     $("tNext").focus();
   }
-  speak(o.corrected);
+  if(!o.quiet) speak(o.corrected);
 }
 function selfCheck(answer, why){
+  // У свободного ответа эталона нет: без ИИ засчитываем попытку и не делаем вид, что проверили.
+  if(tMode === "free"){
+    showResult({ score: 1, verdict: why + " — засчитано без разбора", corrected: answer, quiet: true,
+      note: "Разбор не получен. Вопрос вернётся позже." });
+    return;
+  }
   showResult({ score: 1, verdict: why + " — сверь сам", mine: answer, corrected: tCur.en, note: tCur.note, self: true });
 }
 async function checkAnswer(){
@@ -393,11 +441,15 @@ async function checkAnswer(){
   tBusy = true; $("tCheck").disabled = true; $("tCheck").textContent = "Проверяю…";
   const task = tCur;
   let res = null;
-  try{ res = await api({ action: "check", ru: task.ru, ref: task.en, focus: task.focus, answer: answer }, 45000); }catch(e){}
+  try{
+    res = await api(tMode === "free" ? { action: "check", mode: "free", question: task.q, answer: answer }
+      : { action: "check", ru: task.ru, ref: task.en, focus: task.focus, answer: answer }, tMode === "free" ? 60000 : 45000);
+  }catch(e){}
   tBusy = false;
   if(task !== tCur || screen !== "train") return;
   if(!res || !res.ok || !res.result){
-    selfCheck(answer, res && res.error === "no_key" ? "Ключ ИИ не задан" : res && res.error === "limit" ? "Дневной лимит ИИ исчерпан" : "ИИ недоступен");
+    selfCheck(answer, res && res.error === "no_key" ? "Ключ ИИ не задан" : res && res.error === "limit" ? "Дневной лимит ИИ исчерпан"
+      : res && res.error === "too_long" ? "Ответ слишком длинный" : "ИИ недоступен");
     return;
   }
   const r = res.result;
@@ -416,22 +468,37 @@ function applyGrade(g){
   const first = !tSeen[tCur.id];
   tSeen[tCur.id] = (tSeen[tCur.id] || 0) + 1;
   progress.cards[tCur.id] = nextState(progress.cards[tCur.id], g);
-  if(first) progress.meta.sentToday++;
+  const free = tMode === "free";
+  if(first){ if(free) progress.meta.freeToday++; else progress.meta.sentToday++; }
   saveProgress();
-  // ошибочное предложение возвращается в конец очереди один раз
-  if(g === 0 && tSeen[tCur.id] < 2){ tQueue.push(tCur); tTotal = Math.max(tTotal, tDone + tQueue.length); }
+  // ошибочное предложение возвращается в конец очереди один раз; свободный ответ — нет, он вернётся по сроку
+  if(!free && g === 0 && tSeen[tCur.id] < 2){ tQueue.push(tCur); tTotal = Math.max(tTotal, tDone + tQueue.length); }
   else tDone++;
   speechStop();
   nextTask();
 }
-$("startTrain").onclick = startTrain;
+$("startTrain").onclick = () => startTrain("sent");
+$("startFree").onclick = () => startTrain("free");
 $("tCheck").onclick = checkAnswer;
-$("tSkip").onclick = () => showResult({ score: 0, verdict: "Запомни и повтори вслух", corrected: tCur.en, note: tCur.note });
+$("tSkip").onclick = () => {
+  if(tMode === "free"){
+    // вопрос без оценки уходит в конец; если других нет — сессия заканчивается
+    speechStop();
+    const next = questions.find(q => q.id !== tCur.id && !tQueue.includes(q) && !tSeen[q.id] && !progress.cards[q.id])
+      || questions.find(q => q.id !== tCur.id && !tQueue.includes(q) && !tSeen[q.id]);
+    tSeen[tCur.id] = (tSeen[tCur.id] || 0) + 1;
+    if(next) tQueue.unshift(next);
+    nextTask();
+    return;
+  }
+  showResult({ score: 0, verdict: "Запомни и повтори вслух", corrected: tCur.en, note: tCur.note });
+};
+$("tListen").onclick = () => speak(tCur.q);
 $("tNext").onclick = () => applyGrade(tGrade === null ? 0 : tGrade);
 $("tSpeak").onclick = () => speak(tSpeakText);
 document.querySelectorAll("#tRate button").forEach(b => b.onclick = () => applyGrade(+b.dataset.g));
 $("tExit").onclick = goHome;
-$("tAnswer").addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); checkAnswer(); } });
+$("tAnswer").addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey && tMode !== "free"){ e.preventDefault(); checkAnswer(); } });
 
 document.addEventListener("keydown", e => {
   if(e.target && /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)) return;
@@ -447,6 +514,7 @@ document.addEventListener("keydown", e => {
 $("openSettings").onclick = () => {
   $("sentPerDay").value = settings.sentPerDay;
   $("newPerDay").value = settings.newPerDay;
+  $("freePerDay").value = settings.freePerDay;
   $("remindHours").value = server.remindHours || "";
   $("appKey").value = appKey;
   $("keyRow").classList.toggle("hidden", !!tg);
@@ -458,6 +526,8 @@ $("saveSettings").onclick = async () => {
   if(s > 0 && s <= 30) settings.sentPerDay = s;
   const n = parseInt($("newPerDay").value, 10);
   if(n > 0 && n <= 50) settings.newPerDay = n;
+  const f = parseInt($("freePerDay").value, 10);
+  if(f >= 0 && f <= 10) settings.freePerDay = f;
   lsSet("settings", settings);
   const key = $("appKey").value.trim();
   const keyChanged = !tg && key !== appKey;

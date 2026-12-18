@@ -63,7 +63,7 @@ test("sync: колода, задания, запись и слияние про�
   assert.strictEqual(b.progress.cards.p1.t, 30);
   assert.strictEqual(b.progress.cards.p2.t, 20);
   assert.strictEqual(b.progress.cards.p3.due, 400);
-  assert.deepStrictEqual(b.progress.meta, { day: today, newToday: 2, cardsToday: 5, sentToday: 3 });
+  assert.deepStrictEqual(b.progress.meta, { day: today, newToday: 2, cardsToday: 5, sentToday: 3, freeToday: 0 });
   // пустой клиент (очищенное хранилище iOS) получает всё обратно и ничего не стирает
   const c = g.api.post({ action: "sync", auth, progress: { cards: {}, meta: { day: "", newToday: 0 } } });
   assert.strictEqual(Object.keys(c.progress.cards).length, 3);
@@ -104,6 +104,29 @@ test("check: запрос к Claude, журнал ошибок, статисти
   assert.strictEqual(good.result.score, 2);
   assert.strictEqual(good.stats.tenses, 1);
   assert.strictEqual(g.api.post({ action: "check", auth, ru: "x", ref: "y", answer: "a".repeat(1001) }).error, "too_long");
+});
+
+test("check: свободный ответ", () => {
+  const g = fresh();
+  const auth = { key: g.props.APP_KEY };
+  const q = "What did you do at work last week?";
+  const bad = g.api.post({ action: "check", auth, mode: "free", question: q, answer: "I work." });
+  assert.strictEqual(bad.ok, true);
+  assert.strictEqual(bad.result.score, 0);
+  assert.strictEqual(bad.stats.verb_patterns, 1);
+  const call = g.sent[g.sent.length - 1];
+  assert(call.body.system.indexOf("There is no reference answer") > 0, "свой системный промпт");
+  assert.strictEqual(call.body.messages[0].content, "Question: " + q + "\nLearner's answer: I work.");
+  const row = g.sheets.mistakes._data[1];
+  assert.strictEqual(row[2], "free");
+  assert.strictEqual(row[3], q);
+  const good = g.api.post({ action: "check", auth, mode: "free", question: q, answer: "Last week I finished the report and sent it to the client on Friday." });
+  assert.strictEqual(good.result.score, 2);
+  assert.strictEqual(g.api.post({ action: "check", auth, mode: "free", question: q, answer: "a".repeat(2000) }).ok, true);
+  assert.strictEqual(g.api.post({ action: "check", auth, mode: "free", question: q, answer: "a".repeat(2501) }).error, "too_long");
+  assert.strictEqual(g.api.post({ action: "check", auth, mode: "free", answer: "hi" }).error, "empty");
+  const m = g.api.post({ action: "sync", auth, progress: { cards: {}, meta: { day: today, freeToday: 2 } } });
+  assert.strictEqual(m.progress.meta.freeToday, 2);
 });
 
 test("check: нет ключа, ошибка API, отказ модели", () => {
