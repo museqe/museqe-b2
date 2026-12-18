@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Phrases — Business English</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E9EDF1; --surface:#F8FAFB; --ink:#18212E; --muted:#5E6A7A; --line:#CFD6DE;
+  --know:#0E7A67; --unsure:#B7801A; --forgot:#B0412C; --focus:#2F5FD0;
+  --sans:"Instrument Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#141A22; --surface:#1D2530; --ink:#E7ECF2; --muted:#98A3B2; --line:#2F3A48;
+    --know:#3DB39A; --unsure:#E0A93F; --forgot:#E0735C; --focus:#7FA2FF;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141A22; --surface:#1D2530; --ink:#E7ECF2; --muted:#98A3B2; --line:#2F3A48;
+  --know:#3DB39A; --unsure:#E0A93F; --forgot:#E0735C; --focus:#7FA2FF;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:20px 18px 24px}
+.hidden{display:none!important}
+
+/* home */
+header.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+header.top h1{font:600 1.05rem/1 var(--sans);margin:0;letter-spacing:-.01em}
+.iconbtn{background:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:.9rem;color:var(--muted)}
+.hero{margin-bottom:28px}
+.hero .big{font:600 clamp(3.2rem,16vw,4.6rem)/1 var(--serif);letter-spacing:-.03em}
+.hero p{margin:6px 0 0;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:24px}
+.stats div{padding:14px 0}
+.stats div+div{border-left:1px solid var(--line);padding-left:14px}
+.stats b{display:block;font:600 1.4rem/1.2 var(--sans)}
+.stats span{font-size:.82rem;color:var(--muted)}
+label.field{display:block;font-size:.85rem;color:var(--muted);margin-bottom:6px}
+select,input[type=text],input[type=number]{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:18px}
+.primary{width:100%;border:0;border-radius:14px;padding:16px;background:var(--ink);color:var(--bg);font-weight:600;font-size:1.05rem}
+.primary:disabled{opacity:.4;cursor:default}
+.sync{margin-top:auto;padding-top:28px;font-size:.85rem;color:var(--muted);display:flex;justify-content:space-between;gap:12px;align-items:center}
+.sync button{background:none;border:0;padding:0;color:var(--focus);font-weight:600}
+.notice{border-left:3px solid var(--unsure);padding:10px 12px;background:var(--surface);border-radius:0 10px 10px 0;font-size:.9rem;margin-bottom:20px}
+.notice.err{border-color:var(--forgot)}
+
+/* study */
+.studybar{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.progress{flex:1;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--ink);width:0;transition:width .25s}
+.count{font-size:.85rem;color:var(--muted);min-width:3.5em;text-align:right}
+.card{flex:1;background:var(--surface);border-radius:20px;padding:24px 22px;display:flex;flex-direction:column;min-height:360px;border:1px solid var(--line)}
+.situation{font-size:.85rem;color:var(--muted);margin-bottom:10px}
+.prompt{font:500 1.35rem/1.35 var(--sans);letter-spacing:-.01em}
+.reveal{margin-top:auto;padding-top:22px}
+.answer{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.phrase{font:600 1.7rem/1.25 var(--serif);letter-spacing:-.01em;margin:0 0 12px}
+.example{color:var(--muted);font-style:italic;margin:0 0 14px}
+.speak{background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.88rem}
+.hint{font-size:.85rem;color:var(--muted);margin-top:14px}
+.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.rate button{border:0;border-radius:14px;padding:14px 6px;color:#fff;font-weight:600;font-size:.95rem;line-height:1.2}
+.rate small{display:block;font-weight:500;opacity:.85;font-size:.75rem;margin-top:3px}
+.r0{background:var(--forgot)}.r1{background:var(--unsure)}.r2{background:var(--know)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rate button{color:#141A22}}
+:root[data-theme="dark"] .rate button{color:#141A22}
+.ghost{background:none;border:0;color:var(--muted);padding:0;font-size:.9rem}
+
+/* done */
+.done{flex:1;display:flex;flex-direction:column;justify-content:center}
+.done h2{font:600 2.2rem/1.15 var(--serif);margin:0 0 10px}
+.done p{color:var(--muted);margin:0 0 26px}
+
+/* settings */
+.sheet{position:fixed;inset:0;background:rgba(10,14,20,.45);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet .panel{background:var(--bg);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom,0px))}
+.sheet h3{margin:0 0 16px;font-size:1.1rem}
+.row{display:flex;gap:10px}
+.row button{flex:1}
+.secondary{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:14px}
+a{color:var(--focus)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HOME -->
+  <section id="home">
+    <header class="top">
+      <h1>Business English</h1>
+      <button class="iconbtn" id="openSettings">Настройки</button>
+    </header>
+    <div id="notice" class="notice hidden"></div>
+    <div class="hero">
+      <div class="big" id="dueBig">0</div>
+      <p id="dueText">фраз к повторению сегодня</p>
+    </div>
+    <div class="stats">
+      <div><b id="sNew">0</b><span>новых</span></div>
+      <div><b id="sLearning">0</b><span>в процессе</span></div>
+      <div><b id="sKnown">0</b><span>выучено</span></div>
+    </div>
+    <label class="field" for="topic">Тема</label>
+    <select id="topic"></select>
+    <button class="primary" id="start">Начать</button>
+    <div class="sync">
+      <span id="syncText">Загружаю фразы…</span>
+      <button id="syncBtn">Обновить</button>
+    </div>
+  </section>
+
+  <!-- STUDY -->
+  <section id="study" class="hidden" style="flex:1;display:flex;flex-direction:column">
+    <div class="studybar">
+      <button class="ghost" id="exit">Закрыть</button>
+      <div class="progress"><i id="bar"></i></div>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="card">
+      <div class="situation" id="cSituation"></div>
+      <div class="prompt" id="cPrompt"></div>
+      <div class="answer hidden" id="cAnswer">
+        <p class="phrase" id="cPhrase" lang="en"></p>
+        <p class="example" id="cExample" lang="en"></p>
+        <button class="speak" id="speak">Прослушать</button>
+      </div>
+      <div class="reveal" id="revealBox">
+        <button class="primary" id="reveal">Показать ответ</button>
+        <div class="hint">Сначала скажите фразу вслух по-английски</div>
+      </div>
+      <div class="rate hidden" id="rate">
+        <button class="r0" data-g="0">Не помню<small id="t0"></small></button>
+        <button class="r1" data-g="1">Сомневаюсь<small id="t1"></small></button>
+        <button class="r2" data-g="2">Знаю<small id="t2"></small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DONE -->
+  <section id="done" class="hidden done">
+    <h2>На сегодня всё</h2>
+    <p id="doneText">Все фразы повторены. Завтра появятся новые.</p>
+    <button class="primary" id="back">На главную</button>
+  </section>
+</div>
+
+<!-- SETTINGS -->
+<div class="sheet hidden" id="settings">
+  <div class="panel">
+    <h3>Настройки</h3>
+    <label class="field" for="sheetUrl">Ссылка на Google Таблицу</label>
+    <input type="text" id="sheetUrl" autocomplete="off">
+    <label class="field" for="newPerDay">Новых фраз в день</label>
+    <input type="number" id="newPerDay" min="1" max="50">
+    <p style="font-size:.85rem;color:var(--muted);margin:-6px 0 18px">Колонки таблицы: phrase, translation, situation, example, topic. <a id="sheetLink" target="_blank" rel="noopener">Открыть таблицу</a></p>
+    <div class="row">
+      <button class="secondary" id="closeSettings">Отмена</button>
+      <button class="primary" id="saveSettings" style="flex:1">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+const DEFAULT_SHEET = "1kL-v9Xk1ojPA9ZkIr1GbOyaJ-GtrK5qdU295zovqn0U";
+const DAY = 86400000;
+const $ = id => document.getElementById(id);
+
+/* ---------- local helpers ---------- */
+function lsGet(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function todayKey(){ const d = new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+function hash(s){ let h = 5381; for(let i=0;i<s.length;i++) h = ((h<<5)+h+s.charCodeAt(i))|0; return "p"+(h>>>0).toString(36); }
+
+let settings = Object.assign({ sheetId: DEFAULT_SHEET, newPerDay: 8 }, lsGet("settings", {}));
+let deck = lsGet("deck", []);
+let progress = { cards:{}, meta:{ day:"", newToday:0 } };
+let db = null, progressRef = null;
+
+/* ---------- CSV ---------- */
+function parseCSV(text){
+  const rows = []; let row = [], f = "", q = false;
+  for(let i=0;i<text.length;i++){
+    const c = text[i];
+    if(q){
+      if(c === '"'){ if(text[i+1] === '"'){ f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if(c === '"') q = true;
+    else if(c === ',') { row.push(f); f = ""; }
+    else if(c === '\n' || c === '\r'){
+      if(c === '\r' && text[i+1] === '\n') i++;
+      row.push(f); rows.push(row); row = []; f = "";
+    } else f += c;
+  }
+  if(f !== "" || row.length){ row.push(f); rows.push(row); }
+  if(!rows.length) return [];
+  const head = rows[0].map(h => h.trim().toLowerCase());
+  const idx = n => head.indexOf(n);
+  const out = [];
+  for(const r of rows.slice(1)){
+    const get = n => idx(n) >= 0 ? (r[idx(n)] || "").trim() : "";
+    const phrase = get("phrase");
+    if(!phrase) continue;
+    out.push({ id: hash(phrase), phrase, translation: get("translation"), situation: get("situation"), example: get("example"), topic: get("topic") || "Без темы" });
+  }
+  return out;
+}
+function b64ToText(b64){
+  const bin = atob(b64.replace(/\s/g,""));
+  const bytes = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder("utf-8").decode(bytes).replace(/^﻿/,"");
+}
+
+/* ---------- Google Sheets via Drive connector ---------- */
+function notice(msg, err){
+  const n = $("notice");
+  if(!msg){ n.classList.add("hidden"); return; }
+  n.textContent = msg; n.classList.toggle("err", !!err); n.classList.remove("hidden");
+}
+async function syncDeck(isRetry){
+  $("syncText").textContent = "Загружаю из таблицы…";
+  const mcp = await window.claude?.use?.("mcp").catch(() => null);
+  if(!mcp){
+    $("syncText").textContent = deck.length ? "Сохранённая копия базы" : "Нет доступа к Google Drive";
+    if(!deck.length) notice("Google Drive недоступен в этом окне. Откройте приложение через claude.ai.", true);
+    return;
+  }
+  try{
+    const res = await mcp.callTool("Google Drive", "download_file_content",
+      { fileId: settings.sheetId, exportMimeType: "text/csv" }, { cache:false });
+    let p = res.payload;
+    if(typeof p === "string"){ try{ p = JSON.parse(p); }catch(e){} }
+    if(!p || typeof p.content !== "string") throw { code:"tool_error", message:"Пустой ответ" };
+    const parsed = parseCSV(b64ToText(p.content));
+    if(!parsed.length){ notice("Таблица пустая или нет колонки phrase в первой строке.", true); $("syncText").textContent = "Нет фраз"; return; }
+    deck = parsed; lsSet("deck", deck);
+    notice("");
+    const t = new Date();
+    $("syncText").textContent = "Обновлено в " + t.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}) + " · " + deck.length + " фраз";
+    render();
+  }catch(e){
+    const code = e && e.code;
+    if(e && e.retryable && !isRetry){
+      setTimeout(() => syncDeck(true), (e.retryAfterMs || 1500) + Math.random()*800);
+      return;
+    }
+    $("syncText").textContent = deck.length ? "Показана сохранённая копия" : "Не удалось загрузить";
+    const msgs = {
+      server_not_connected: "Google Drive не подключён. Добавьте его в claude.ai → Настройки → Коннекторы.",
+      needs_reauth: "Вход в Google Drive истёк. Переподключите его в claude.ai → Настройки → Коннекторы.",
+      not_in_manifest: "Доступ к Google Drive для этого приложения выключен. Нажмите «Обновить», чтобы разрешить.",
+      selection_required: "Выберите, какой аккаунт Google Drive использовать, в окне claude.ai.",
+      blocked_by_policy: "Доступ к Google Drive запрещён политикой организации.",
+      tool_error: "Не получилось прочитать таблицу. Проверьте ссылку в настройках.",
+      not_granted: "Google Drive недоступен в этом окне.",
+      capability_disabled: "Google Drive недоступен в этом окне."
+    };
+    notice(msgs[code] || "Таблица сейчас недоступна. Попробуйте «Обновить» чуть позже.", true);
+  }
+}
+
+/* ---------- progress storage ---------- */
+async function initProgress(){
+  const local = lsGet("progress", null);
+  if(local) progress = local;
+  render();
+  try{
+    db = await window.claude?.use?.("db");
+    const user = db ? await window.claude.use("user") : null;
+    const uid = user ? await user.id() : null;
+    if(db && uid){
+      progressRef = db.doc("data/users/" + uid + "/progress");
+      const snap = await progressRef.get();
+      if(snap.exists){
+        const remote = snap.data();
+        if(remote && remote.cards){ progress = JSON.parse(JSON.stringify(remote)); lsSet("progress", progress); render(); }
+      }
+    }
+  }catch(e){ progressRef = null; }
+}
+let saveTimer = null, saving = false, dirty = false;
+function saveProgress(){
+  lsSet("progress", progress);
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 1200);
+}
+async function flush(){
+  if(!progressRef || saving || !dirty) return;
+  saving = true; dirty = false;
+  try{ await progressRef.set(progress); }catch(e){ dirty = true; }
+  saving = false;
+}
+document.addEventListener("visibilitychange", () => { if(document.hidden) flush(); });
+
+/* ---------- scheduling ---------- */
+function resetDay(){
+  if(progress.meta.day !== todayKey()){ progress.meta.day = todayKey(); progress.meta.newToday = 0; }
+}
+function nextState(s, g){
+  const now = Date.now();
+  s = Object.assign({ i:0, e:2.3, r:0, due:0 }, s || {});
+  if(g === 0){ s.e = Math.max(1.3, s.e - .2); s.i = 0; s.r = 0; s.due = now + 10*60000; }
+  else if(g === 1){ s.e = Math.max(1.3, s.e - .15); s.i = s.r === 0 ? 1 : Math.max(1, Math.round(s.i*1.2)); s.r++; s.due = now + s.i*DAY; }
+  else { s.i = s.r === 0 ? 1 : s.r === 1 ? 3 : Math.round(s.i * s.e); s.r++; s.e = Math.min(3, s.e + .05); s.due = now + s.i*DAY; }
+  return s;
+}
+function label(s){
+  if(!s.i) return "через 10 мин";
+  if(s.i === 1) return "завтра";
+  if(s.i < 5) return "через " + s.i + " дня";
+  return "через " + s.i + " дн.";
+}
+function filtered(){
+  const t = $("topic").value;
+  return deck.filter(c => !t || c.topic === t);
+}
+function buildQueue(){
+  resetDay();
+  const now = Date.now(), cards = filtered();
+  const due = cards.filter(c => progress.cards[c.id] && progress.cards[c.id].due <= now)
+                   .sort((a,b) => progress.cards[a.id].due - progress.cards[b.id].due);
+  const slots = Math.max(0, settings.newPerDay - progress.meta.newToday);
+  const fresh = cards.filter(c => !progress.cards[c.id]).slice(0, slots);
+  return due.concat(fresh);
+}
+
+/* ---------- render ---------- */
+function render(){
+  const cur = $("topic").value;
+  const topics = [...new Set(deck.map(c => c.topic))];
+  $("topic").innerHTML = "";
+  const all = document.createElement("option"); all.value = ""; all.textContent = "Все темы"; $("topic").appendChild(all);
+  topics.forEach(t => { const o = document.createElement("option"); o.value = t; o.textContent = t; $("topic").appendChild(o); });
+  if(topics.includes(cur)) $("topic").value = cur;
+  updateStats();
+}
+function updateStats(){
+  const cards = filtered(), now = Date.now();
+  let n=0, l=0, k=0;
+  cards.forEach(c => { const s = progress.cards[c.id]; if(!s) n++; else if(s.i >= 21) k++; else l++; });
+  const q = buildQueue().length;
+  $("dueBig").textContent = q;
+  $("dueText").textContent = q === 1 ? "фраза на сегодня" : (q>1 && q<5 ? "фразы на сегодня" : "фраз на сегодня");
+  $("sNew").textContent = n; $("sLearning").textContent = l; $("sKnown").textContent = k;
+  $("start").disabled = q === 0;
+  $("start").textContent = q ? "Начать" : "Всё повторено";
+}
+$("topic").addEventListener("change", updateStats);
+
+/* ---------- study session ---------- */
+let queue = [], total = 0, doneCount = 0, current = null;
+function show(id){ ["home","study","done"].forEach(s => $(s).classList.toggle("hidden", s !== id)); }
+function startSession(){
+  queue = buildQueue(); total = queue.length; doneCount = 0;
+  if(!total) return;
+  show("study"); nextCard();
+}
+function nextCard(){
+  if(!queue.length){ finish(); return; }
+  current = queue.shift();
+  $("cSituation").textContent = current.situation || current.topic;
+  $("cPrompt").textContent = current.translation || "—";
+  $("cPhrase").textContent = current.phrase;
+  $("cExample").textContent = current.example || "";
+  $("cExample").classList.toggle("hidden", !current.example);
+  $("cAnswer").classList.add("hidden");
+  $("rate").classList.add("hidden");
+  $("revealBox").classList.remove("hidden");
+  const st = progress.cards[current.id];
+  [0,1,2].forEach(g => $("t"+g).textContent = label(nextState(st, g)));
+  $("count").textContent = doneCount + " / " + total;
+  $("bar").style.width = (total ? doneCount/total*100 : 0) + "%";
+  $("reveal").focus();
+}
+function reveal(){
+  $("cAnswer").classList.remove("hidden");
+  $("rate").classList.add("hidden");
+  $("revealBox").classList.add("hidden");
+  $("rate").classList.remove("hidden");
+  speak(current.phrase);
+}
+function rate(g){
+  resetDay();
+  const wasNew = !progress.cards[current.id];
+  progress.cards[current.id] = nextState(progress.cards[current.id], g);
+  if(wasNew) progress.meta.newToday++;
+  saveProgress();
+  if(g === 0) queue.push(current); else doneCount++;
+  if(g === 0) total = Math.max(total, doneCount + queue.length);
+  nextCard();
+}
+function finish(){
+  $("bar").style.width = "100%";
+  flush();
+  $("doneText").textContent = "Пройдено карточек: " + doneCount + ". Следующее повторение появится само, когда подойдёт срок.";
+  show("done");
+}
+function speak(text){
+  try{
+    if(!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = .95;
+    const v = speechSynthesis.getVoices().find(v => /en[-_]US/i.test(v.lang));
+    if(v) u.voice = v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+$("start").onclick = startSession;
+$("reveal").onclick = reveal;
+$("speak").onclick = () => speak(current.phrase + ". " + (current.example || ""));
+document.querySelectorAll("#rate button").forEach(b => b.onclick = () => rate(+b.dataset.g));
+$("exit").onclick = () => { flush(); show("home"); updateStats(); };
+$("back").onclick = () => { show("home"); updateStats(); };
+document.addEventListener("keydown", e => {
+  if($("study").classList.contains("hidden")) return;
+  if(e.key === " " && !$("revealBox").classList.contains("hidden")){ e.preventDefault(); reveal(); }
+  else if(["1","2","3"].includes(e.key) && !$("rate").classList.contains("hidden")) rate(+e.key - 1);
+});
+
+/* ---------- settings ---------- */
+function sheetUrl(id){ return "https://docs.google.com/spreadsheets/d/" + id + "/edit"; }
+$("openSettings").onclick = () => {
+  $("sheetUrl").value = sheetUrl(settings.sheetId);
+  $("newPerDay").value = settings.newPerDay;
+  $("sheetLink").href = sheetUrl(settings.sheetId);
+  $("settings").classList.remove("hidden");
+};
+$("closeSettings").onclick = () => $("settings").classList.add("hidden");
+$("saveSettings").onclick = () => {
+  const raw = $("sheetUrl").value.trim();
+  const m = raw.match(/\/d\/([a-zA-Z0-9_-]{20,})/) || raw.match(/^([a-zA-Z0-9_-]{20,})$/);
+  const changed = m && m[1] !== settings.sheetId;
+  if(m) settings.sheetId = m[1];
+  const n = parseInt($("newPerDay").value, 10);
+  if(n > 0 && n <= 50) settings.newPerDay = n;
+  lsSet("settings", settings);
+  $("settings").classList.add("hidden");
+  updateStats();
+  if(changed) syncDeck();
+};
+$("syncBtn").onclick = () => syncDeck();
+
+/* ---------- boot ---------- */
+if(deck.length){ $("syncText").textContent = "Сохранённая копия · " + deck.length + " фраз"; }
+render();
+initProgress();
+syncDeck();
+})();
+</script>
+</body>
+</html>

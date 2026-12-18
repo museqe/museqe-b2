@@ -1,0 +1,149 @@
+// Тесты бэкенда на имитации Apps Script. Запуск: node dev/test.js
+const assert = require("assert");
+const crypto = require("crypto");
+const { load } = require("./gas");
+
+const TOKEN = "123456:TEST-token";
+function initData(user, ageSec, token){
+  const params = { auth_date: String(Math.floor(Date.now()/1000) - (ageSec || 0)), query_id: "AAE", signature: "abc_-", user: JSON.stringify(user) };
+  const check = Object.keys(params).sort().map(k => k + "=" + params[k]).join("\n");
+  const secret = crypto.createHmac("sha256", "WebAppData").update(token || TOKEN).digest();
+  params.hash = crypto.createHmac("sha256", secret).update(check).digest("hex");
+  return Object.keys(params).map(k => encodeURIComponent(k) + "=" + encodeURIComponent(params[k])).join("&");
+}
+function fresh(extra){
+  const g = load(Object.assign({ props: { BOT_TOKEN: TOKEN, ANTHROPIC_API_KEY: "k", APP_URL: "https://example.test/app/" },
+    sheets: { Phrases: [["Phrase", "Translation", "situation", "example", "topic"], ["Hello there.", "Привет.", "", "", ""], ["", "пустая", "", "", ""]] } }, extra));
+  g.api.setup();
+  return g;
+}
+const today = (() => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate(); })();
+let n = 0;
+function test(name, fn){ fn(); n++; console.log("ok  " + name); }
+
+test("setup: листы, задания, ключ", () => {
+  const g = fresh();
+  ["tasks", "progress", "mistakes", "days"].forEach(s => assert(g.sheets[s], s));
+  assert.strictEqual(g.sheets.tasks._data.length, g.api.TASKS.length + 1);
+  assert.strictEqual(g.api.TASKS.length, 52);
+  assert(g.props.APP_KEY.length >= 32);
+  assert.strictEqual(g.api.TASKS.slice(0, 4).map(t => t[2]).join(), "tenses,verb_patterns,conditionals,prepositions");
+});
+
+test("авторизация: без данных, чужой ключ, свой ключ", () => {
+  const g = fresh();
+  assert.strictEqual(g.api.post({ action: "sync" }).error, "auth");
+  assert.strictEqual(g.api.post({ action: "sync", auth: { key: "nope" } }).error, "auth");
+  assert.strictEqual(g.api.post({ action: "sync", auth: { key: g.props.APP_KEY } }).ok, true);
+});
+
+test("Telegram initData: подпись, владелец, чужой, просрочка, подделка", () => {
+  const g = fresh();
+  const me = initData({ id: 777, first_name: "Тест" });
+  assert.strictEqual(g.api.post({ action: "sync", auth: { initData: me } }).ok, true);
+  assert.strictEqual(g.props.OWNER_ID, "777");
+  assert.strictEqual(g.api.post({ action: "sync", auth: { initData: initData({ id: 888 }) } }).error, "auth");
+  assert.strictEqual(g.api.post({ action: "sync", auth: { initData: initData({ id: 777 }, 8 * 86400) } }).error, "auth");
+  assert.strictEqual(g.api.post({ action: "sync", auth: { initData: initData({ id: 777 }, 0, "999:other") } }).error, "auth");
+  assert.strictEqual(g.api.post({ action: "sync", auth: { initData: me.replace("777", "778") } }).error, "auth");
+});
+
+test("sync: колода, задания, запись и слияние прогресса", () => {
+  const g = fresh();
+  const auth = { key: g.props.APP_KEY };
+  const a = g.api.post({ action: "sync", auth, progress: { cards: { p1: { i: 1, e: 2.3, r: 1, due: 100, t: 10 }, p2: { i: 3, e: 2.35, r: 2, due: 200, t: 20 } },
+    meta: { day: today, newToday: 2, cardsToday: 2, sentToday: 0 } } });
+  assert.strictEqual(a.deck.length, 1);
+  assert.strictEqual(a.deck[0].phrase, "Hello there.");
+  assert.strictEqual(a.tasks.length, 52);
+  assert.strictEqual(g.sheets.progress._data.length, 3);
+  // второй клиент: p1 новее, p2 старее, p3 новая
+  const b = g.api.post({ action: "sync", auth, progress: { cards: { p1: { i: 0, e: 2.1, r: 0, due: 300, t: 30 }, p2: { i: 1, e: 2, r: 1, due: 50, t: 5 }, p3: { i: 1, e: 2.3, r: 1, due: 400, t: 40 } },
+    meta: { day: today, newToday: 1, cardsToday: 5, sentToday: 3 } } });
+  assert.strictEqual(b.progress.cards.p1.t, 30);
+  assert.strictEqual(b.progress.cards.p2.t, 20);
+  assert.strictEqual(b.progress.cards.p3.due, 400);
+  assert.deepStrictEqual(b.progress.meta, { day: today, newToday: 2, cardsToday: 5, sentToday: 3 });
+  // пустой клиент (очищенное хранилище iOS) получает всё обратно и ничего не стирает
+  const c = g.api.post({ action: "sync", auth, progress: { cards: {}, meta: { day: "", newToday: 0 } } });
+  assert.strictEqual(Object.keys(c.progress.cards).length, 3);
+  assert.strictEqual(g.sheets.progress._data.length, 4);
+});
+
+test("дни и серия", () => {
+  const g = fresh();
+  const auth = { key: g.props.APP_KEY };
+  const key = back => { const d = new Date(); d.setDate(d.getDate() - back); return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate(); };
+  g.sheets.days._data.push([key(3), 5, 5, true], [key(2), 5, 5, true], [key(1), 9, 5, true]);
+  assert.strictEqual(g.api.post({ action: "sync", auth, day: { key: today, cards: 1, sentences: 2, done: false } }).streak, 3);
+  assert.strictEqual(g.api.post({ action: "sync", auth, day: { key: today, cards: 8, sentences: 5, done: true } }).streak, 4);
+  // более старый отчёт не откатывает день
+  g.api.post({ action: "sync", auth, day: { key: today, cards: 1, sentences: 1, done: false } });
+  assert.strictEqual(g.sheets.days._data[g.sheets.days._data.length - 1].join(), [today, 8, 5, true].join());
+  g.sheets.days._data.splice(2, 1); // пропуск позавчера
+  assert.strictEqual(g.api.post({ action: "sync", auth }).streak, 2);
+});
+
+test("check: запрос к Claude, журнал ошибок, статистика", () => {
+  const g = fresh();
+  const auth = { key: g.props.APP_KEY };
+  const bad = g.api.post({ action: "check", auth, ru: "Я уже отправил отчёт.", ref: "I've already sent the report.", focus: "tenses", answer: "I already send report" });
+  assert.strictEqual(bad.ok, true);
+  assert.strictEqual(bad.result.score, 0);
+  assert.strictEqual(bad.stats.tenses, 1);
+  const call = g.sent[g.sent.length - 1];
+  assert.strictEqual(call.url, "https://api.anthropic.com/v1/messages");
+  assert.strictEqual(call.headers["x-api-key"], "k");
+  assert.strictEqual(call.body.model, "claude-opus-5-5");
+  assert.strictEqual(call.body.output_config.format.type, "json_schema");
+  assert.strictEqual(call.body.output_config.effort, "low");
+  assert(!("thinking" in call.body) && !("temperature" in call.body));
+  assert.strictEqual(g.sheets.mistakes._data.length, 2);
+  const good = g.api.post({ action: "check", auth, ru: "Я уже отправил отчёт.", ref: "I've already sent the report.", focus: "tenses", answer: "i've already sent the report" });
+  assert.strictEqual(good.result.score, 2);
+  assert.strictEqual(good.stats.tenses, 1);
+  assert.strictEqual(g.api.post({ action: "check", auth, ru: "x", ref: "y", answer: "a".repeat(1001) }).error, "too_long");
+});
+
+test("check: нет ключа, ошибка API, отказ модели", () => {
+  const noKey = fresh({ props: { BOT_TOKEN: TOKEN } });
+  assert.strictEqual(noKey.api.post({ action: "check", auth: { key: noKey.props.APP_KEY }, ru: "а", ref: "a", answer: "a" }).error, "no_key");
+  const http = fresh({ fetch: () => ({ code: 529, body: { error: "overloaded" } }) });
+  assert.strictEqual(http.api.post({ action: "check", auth: { key: http.props.APP_KEY }, ru: "а", ref: "a", answer: "a" }).error, "ai_http");
+  const refusal = fresh({ fetch: () => ({ body: { stop_reason: "refusal", content: [] } }) });
+  assert.strictEqual(refusal.api.post({ action: "check", auth: { key: refusal.props.APP_KEY }, ru: "а", ref: "a", answer: "a" }).error, "ai_refusal");
+});
+
+test("напоминания: час, норма, повтор, кнопка", () => {
+  const g = fresh();
+  const hour = new Date().getHours();
+  g.api.remind();
+  assert.strictEqual(g.sent.length, 0, "без OWNER_ID не пишет");
+  g.props.OWNER_ID = "777";
+  g.props.REMIND_HOURS = String((hour + 1) % 24);
+  g.api.remind();
+  assert.strictEqual(g.sent.length, 0, "не тот час");
+  g.props.REMIND_HOURS = String(hour);
+  g.api.remind();
+  assert.strictEqual(g.sent.length, 1);
+  assert(g.sent[0].url.endsWith("/bot" + TOKEN + "/sendMessage"));
+  assert.strictEqual(g.sent[0].body.chat_id, "777");
+  assert.strictEqual(g.sent[0].body.reply_markup.inline_keyboard[0][0].web_app.url, "https://example.test/app/");
+  g.api.remind();
+  assert.strictEqual(g.sent.length, 1, "второй раз в тот же час не пишет");
+  delete g.props.LAST_REMIND;
+  g.sheets.days._data.push([today, 8, 5, true]);
+  g.api.remind();
+  assert.strictEqual(g.sent.length, 1, "норма закрыта — молчит");
+});
+
+test("настройки: часы напоминаний", () => {
+  const g = fresh();
+  const auth = { key: g.props.APP_KEY };
+  assert.strictEqual(g.api.post({ action: "settings", auth, remindHours: "8, 25, x, 21" }).remindHours, "8,21");
+  assert.strictEqual(g.api.post({ action: "sync", auth }).remindHours, "8,21");
+  assert.strictEqual(g.api.post({ action: "settings", auth, remindHours: "" }).remindHours, "");
+  assert.strictEqual(g.api.post({ action: "sync", auth }).remindHours, "");
+});
+
+console.log("\n" + n + " тестов пройдено");

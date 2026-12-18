@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="English">
+<meta name="theme-color" content="#E9EDF1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141A22" media="(prefers-color-scheme: dark)">
+<title>Business English</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- HOME -->
+  <section id="home">
+    <header class="top">
+      <h1>Business English</h1>
+      <button class="iconbtn" id="openSettings">Настройки</button>
+    </header>
+    <div id="notice" class="notice hidden"></div>
+
+    <div class="streak" id="streak"></div>
+
+    <div class="block">
+      <div class="blockhead">Предложения</div>
+      <div class="hero small">
+        <div class="big"><span id="sentDone">0</span><span class="of"> / <span id="sentGoal">5</span></span></div>
+        <p id="sentText">предложений сегодня</p>
+      </div>
+      <button class="primary" id="startTrain">Строить предложения</button>
+    </div>
+
+    <div class="block">
+      <div class="blockhead">Фразы</div>
+      <div class="hero small">
+        <div class="big" id="dueBig">0</div>
+        <p id="dueText">фраз на сегодня</p>
+      </div>
+      <div class="stats">
+        <div><b id="sNew">0</b><span>новых</span></div>
+        <div><b id="sLearning">0</b><span>в процессе</span></div>
+        <div><b id="sKnown">0</b><span>выучено</span></div>
+      </div>
+      <label class="field" for="topic">Тема</label>
+      <select id="topic"></select>
+      <button class="primary alt" id="start">Начать</button>
+    </div>
+
+    <div class="block hidden" id="weakBlock">
+      <div class="blockhead">Слабые места за 14 дней</div>
+      <ul class="weak" id="weak"></ul>
+    </div>
+
+    <div class="sync">
+      <span id="syncText">Загружаю…</span>
+      <button id="syncBtn">Обновить</button>
+    </div>
+  </section>
+
+  <!-- STUDY: cards -->
+  <section id="study" class="hidden screen">
+    <div class="studybar">
+      <button class="ghost" id="exit">Закрыть</button>
+      <div class="progress"><i id="bar"></i></div>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="card">
+      <div class="situation" id="cSituation"></div>
+      <div class="prompt" id="cPrompt"></div>
+      <div class="answer hidden" id="cAnswer">
+        <p class="phrase" id="cPhrase" lang="en"></p>
+        <p class="example" id="cExample" lang="en"></p>
+        <button class="speak" id="speak">Прослушать</button>
+      </div>
+      <div class="reveal" id="revealBox">
+        <button class="primary" id="reveal">Показать ответ</button>
+        <div class="hint">Сначала скажите фразу вслух по-английски</div>
+      </div>
+      <div class="rate hidden" id="rate">
+        <button class="r0" data-g="0">Не помню<small id="t0"></small></button>
+        <button class="r1" data-g="1">Сомневаюсь<small id="t1"></small></button>
+        <button class="r2" data-g="2">Знаю<small id="t2"></small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRAIN: sentences -->
+  <section id="train" class="hidden screen">
+    <div class="studybar">
+      <button class="ghost" id="tExit">Закрыть</button>
+      <div class="progress"><i id="tBar"></i></div>
+      <span class="count" id="tCount"></span>
+    </div>
+    <div class="card">
+      <div class="situation" id="tFocus"></div>
+      <div class="prompt" id="tPrompt"></div>
+
+      <div class="reveal" id="tInputBox">
+        <label class="field" for="tAnswer">Твой вариант по-английски</label>
+        <textarea id="tAnswer" lang="en" rows="3" autocapitalize="sentences" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+        <button class="primary" id="tCheck">Проверить</button>
+        <div class="hint split">
+          <span>Скажи вслух: микрофон на английской клавиатуре</span>
+          <button class="ghost" id="tSkip">Не знаю</button>
+        </div>
+      </div>
+
+      <div class="answer hidden" id="tResult">
+        <div class="verdict" id="tVerdict"></div>
+        <p class="mine hidden" id="tMine" lang="en"></p>
+        <p class="phrase" id="tCorrected" lang="en"></p>
+        <p class="example hidden" id="tNatural" lang="en"></p>
+        <ul class="errors" id="tErrors"></ul>
+        <p class="note hidden" id="tNote"></p>
+        <button class="speak" id="tSpeak">Прослушать</button>
+      </div>
+
+      <div class="reveal hidden" id="tNextBox">
+        <button class="primary" id="tNext">Дальше</button>
+      </div>
+      <div class="rate hidden" id="tRate">
+        <button class="r0" data-g="0">Ошибся<small id="tt0"></small></button>
+        <button class="r1" data-g="1">Почти<small id="tt1"></small></button>
+        <button class="r2" data-g="2">Верно<small id="tt2"></small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DONE -->
+  <section id="done" class="hidden done">
+    <h2 id="doneTitle">На сегодня всё</h2>
+    <p id="doneText"></p>
+    <button class="primary" id="back">На главную</button>
+  </section>
+</div>
+
+<!-- SETTINGS -->
+<div class="sheet hidden" id="settings">
+  <div class="panel">
+    <h3>Настройки</h3>
+    <label class="field" for="sentPerDay">Предложений в день</label>
+    <input type="number" id="sentPerDay" min="1" max="30" inputmode="numeric">
+    <label class="field" for="newPerDay">Новых фраз в день</label>
+    <input type="number" id="newPerDay" min="1" max="50" inputmode="numeric">
+    <label class="field" for="remindHours">Часы напоминаний бота, через запятую</label>
+    <input type="text" id="remindHours" inputmode="numbers-and-punctuation" autocomplete="off" placeholder="9,14,20">
+    <div id="keyRow">
+      <label class="field" for="appKey">Ключ доступа (вне Telegram)</label>
+      <input type="text" id="appKey" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="row">
+      <button class="secondary" id="closeSettings">Отмена</button>
+      <button class="primary" id="saveSettings">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
