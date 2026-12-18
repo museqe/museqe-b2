@@ -94,7 +94,8 @@ test("check: запрос к Claude, журнал ошибок, статисти
   const call = g.sent[g.sent.length - 1];
   assert.strictEqual(call.url, "https://api.anthropic.com/v1/messages");
   assert.strictEqual(call.headers["x-api-key"], "k");
-  assert.strictEqual(call.body.model, "claude-opus-5-5");
+  assert.strictEqual(call.body.model, "claude-haiku-5-5");
+  assert(!("fallbacks" in call.body) && !call.headers["anthropic-beta"], "у Haiku без fallback");
   assert.strictEqual(call.body.output_config.format.type, "json_schema");
   assert.strictEqual(call.body.output_config.effort, "low");
   assert(!("thinking" in call.body) && !("temperature" in call.body));
@@ -144,6 +145,42 @@ test("настройки: часы напоминаний", () => {
   assert.strictEqual(g.api.post({ action: "sync", auth }).remindHours, "8,21");
   assert.strictEqual(g.api.post({ action: "settings", auth, remindHours: "" }).remindHours, "");
   assert.strictEqual(g.api.post({ action: "sync", auth }).remindHours, "");
+});
+
+test("check: дневной лимит", () => {
+  const g = fresh();
+  const auth = { key: g.props.APP_KEY };
+  const req = { action: "check", auth, ru: "а", ref: "a", answer: "a" };
+  g.props.CHECKS = JSON.stringify({ day: today, n: 149 });
+  assert.strictEqual(g.api.post(req).ok, true);
+  const calls = g.sent.length;
+  assert.strictEqual(g.api.post(req).error, "limit");
+  assert.strictEqual(g.sent.length, calls, "к Claude не ходит");
+  g.props.CHECKS = JSON.stringify({ day: "2020-1-1", n: 999 });
+  assert.strictEqual(g.api.post(req).ok, true, "новый день — счётчик с нуля");
+  assert.strictEqual(g.api.post({ action: "check", auth: { key: "x" }, ru: "а", ref: "a", answer: "a" }).error, "auth");
+});
+
+test("check: бюджет в долларах и выбор модели", () => {
+  const g = fresh();
+  const auth = { key: g.props.APP_KEY };
+  const req = { action: "check", auth, ru: "а", ref: "a", answer: "a" };
+  assert.strictEqual(g.api.post(req).ok, true);
+  // 800 входных и 400 выходных токенов на Haiku: 0.00008 + 0.0002
+  assert(Math.abs(JSON.parse(g.props.CHECKS).usd - 0.00028) < 1e-9);
+  g.props.AI_MODEL = "claude-opus-5-5";
+  assert.strictEqual(g.api.post(req).ok, true);
+  const call = g.sent[g.sent.length - 1];
+  assert.strictEqual(call.body.model, "claude-opus-5-5");
+  assert.strictEqual(call.body.fallbacks, "default");
+  assert.strictEqual(call.headers["anthropic-beta"], "server-side-fallback-2026-07-01");
+  assert(Math.abs(JSON.parse(g.props.CHECKS).usd - (0.00028 + 0.0112)) < 1e-9);
+  g.props.DAILY_BUDGET_USD = "0.01";
+  const calls = g.sent.length;
+  assert.strictEqual(g.api.post(req).error, "limit");
+  assert.strictEqual(g.sent.length, calls, "бюджет исчерпан — к Claude не ходит");
+  g.props.DAILY_BUDGET_USD = "0.5";
+  assert.strictEqual(g.api.post(req).ok, true);
 });
 
 console.log("\n" + n + " тестов пройдено");

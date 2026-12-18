@@ -397,7 +397,7 @@ async function checkAnswer(){
   tBusy = false;
   if(task !== tCur || screen !== "train") return;
   if(!res || !res.ok || !res.result){
-    selfCheck(answer, res && res.error === "no_key" ? "Ключ ИИ не задан" : "ИИ недоступен");
+    selfCheck(answer, res && res.error === "no_key" ? "Ключ ИИ не задан" : res && res.error === "limit" ? "Дневной лимит ИИ исчерпан" : "ИИ недоступен");
     return;
   }
   const r = res.result;

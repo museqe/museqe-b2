@@ -93,7 +93,7 @@ function defaultFetch(url, body){
     : { score: 0, corrected: ref, natural: "", comment: "Тестовая заглушка: сравниваю с эталоном.",
         errors: [{ wrong: ans.split(" ").slice(0, 3).join(" "), right: ref.split(" ").slice(0, 3).join(" "),
           rule: "Тестовое правило: так звучит эталон.", category: "tenses" }] };
-  return { body: { stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: JSON.stringify(result) }] } };
+  return { body: { model: body.model, usage: { input_tokens: 800, output_tokens: 400 }, stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: JSON.stringify(result) }] } };
 }
 
 module.exports = { load };

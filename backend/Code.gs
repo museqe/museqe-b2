@@ -1,5 +1,5 @@
 /**
- * Business English — бэкенд (Apps Script web app). v1.0
+ * Business English — бэкенд (Apps Script web app). v1.2
  *
  * Свойства скрипта (Настройки проекта → Свойства скрипта):
  *   BOT_TOKEN          — токен бота из @BotFather
@@ -7,17 +7,27 @@
  *   APP_URL            — адрес приложения на GitHub Pages (для кнопки в напоминании)
  * Заполняются сами: APP_KEY (ключ для входа вне Telegram), OWNER_ID (твой Telegram ID,
  * записывается при первом открытии через бота), REMIND_HOURS, LAST_REMIND.
- * Необязательные: SHEET_ID (если скрипт не привязан к таблице), PHRASES_SHEET (имя листа с фразами).
+ * Необязательные: SHEET_ID (если скрипт не привязан к таблице), PHRASES_SHEET (имя листа с фразами),
+ *   AI_MODEL (модель Claude, по умолчанию самая дешёвая), DAILY_BUDGET_USD (потолок расходов на ИИ в сутки, по умолчанию 0.5).
  *
  * Первый запуск: выполнить setup() из редактора.
  */
 
-const MODEL = 'claude-opus-5-5';
+const DEFAULT_MODEL = 'claude-haiku-5-5';
+/** Цена за миллион токенов [вход, выход], USD. Для модели не из списка берётся самая дорогая строка. */
+const PRICES = {
+  'claude-haiku-5-5': [0.1, 0.5],
+  'claude-sonnet-5-5': [2, 10],
+  'claude-opus-5-5': [4, 20]
+};
+const DEFAULT_DAILY_BUDGET_USD = 0.5;
 const EFFORT = 'low';
 const SHEETS = { tasks: 'tasks', progress: 'progress', mistakes: 'mistakes', days: 'days' };
 const CATS = ['tenses', 'verb_patterns', 'conditionals', 'prepositions', 'articles', 'quantifiers', 'word_order', 'vocabulary', 'other'];
 const STATS_DAYS = 14;
 const AUTH_MAX_AGE = 7 * 86400;
+/** Страховка от лишних трат: больше стольких ИИ-проверок в сутки бэкенд не делает. */
+const DAILY_CHECK_LIMIT = 150;
 
 /* ---------- входные точки ---------- */
 
@@ -333,30 +343,53 @@ function check_(req) {
   if (!ru || !answer) return { ok: false, error: 'empty' };
   if (ru.length > 600 || ref.length > 600 || answer.length > 1000) return { ok: false, error: 'too_long' };
 
+  const p = props_();
+  const today = dayKey_(new Date());
+  let used = 0;
+  try {
+    const c = JSON.parse(p.getProperty('CHECKS') || '{}');
+    if (c.day === today) used = Number(c.n) || 0;
+  } catch (e) {}
+  let spent = 0;
+  try {
+    const c = JSON.parse(p.getProperty('CHECKS') || '{}');
+    if (c.day === today) spent = Number(c.usd) || 0;
+  } catch (e) {}
+  const budget = Number(p.getProperty('DAILY_BUDGET_USD')) || DEFAULT_DAILY_BUDGET_USD;
+  if (used >= DAILY_CHECK_LIMIT || spent >= budget) return { ok: false, error: 'limit' };
+  p.setProperty('CHECKS', JSON.stringify({ day: today, n: used + 1, usd: spent }));
+
+  const model = p.getProperty('AI_MODEL') || DEFAULT_MODEL;
+  // Серверный fallback при отказе модели у Haiku не поддерживается; у остальных включаем.
+  const withFallback = model.indexOf('haiku') < 0;
+  const headers = { 'x-api-key': key, 'anthropic-version': '2026-10-21' };
+  if (withFallback) headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+  const body = {
+    model: model,
+    max_tokens: 16000,
+    system: CHECK_SYSTEM,
+    output_config: { effort: EFFORT, format: { type: 'json_schema', schema: CHECK_SCHEMA } },
+    messages: [{
+      role: 'user',
+      content: 'Russian sentence: ' + ru + '\nReference translation: ' + ref + '\nLearner\'s answer: ' + answer
+    }]
+  };
+  if (withFallback) body.fallbacks = 'default';
+
   const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
     method: 'post',
     contentType: 'application/json',
-    headers: {
-      'x-api-key': key,
-      'anthropic-version': '2026-10-21',
-      'anthropic-beta': 'server-side-fallback-2026-07-01'
-    },
-    payload: JSON.stringify({
-      model: MODEL,
-      max_tokens: 16000,
-      fallbacks: 'default',
-      system: CHECK_SYSTEM,
-      output_config: { effort: EFFORT, format: { type: 'json_schema', schema: CHECK_SCHEMA } },
-      messages: [{
-        role: 'user',
-        content: 'Russian sentence: ' + ru + '\nReference translation: ' + ref + '\nLearner\'s answer: ' + answer
-      }]
-    }),
+    headers: headers,
+    payload: JSON.stringify(body),
     muteHttpExceptions: true
   });
   const code = res.getResponseCode();
   if (code !== 200) return { ok: false, error: 'ai_http', status: code, message: res.getContentText().slice(0, 300) };
   const msg = JSON.parse(res.getContentText());
+  const price = PRICES[msg.model] || PRICES[model] || PRICES['claude-opus-5-5'];
+  const usage = msg.usage || {};
+  const cost = ((Number(usage.input_tokens) || 0) * price[0] + (Number(usage.output_tokens) || 0) * price[1]) / 1e6;
+  p.setProperty('CHECKS', JSON.stringify({ day: today, n: used + 1, usd: spent + cost }));
   if (msg.stop_reason !== 'end_turn') return { ok: false, error: 'ai_' + msg.stop_reason };
   const block = (msg.content || []).filter(function (b) { return b.type === 'text'; })[0];
   if (!block) return { ok: false, error: 'ai_empty' };
