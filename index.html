@@ -38,6 +38,12 @@
       <button class="primary" id="startTrain">Строить предложения</button>
     </div>
 
+    <div class="block hidden" id="drillBlock">
+      <div class="blockhead">Работа над ошибками</div>
+      <p class="blocknote">Серии по твоим повторяющимся ошибкам: правило и 6 коротких предложений на него.</p>
+      <ul class="drills" id="drills"></ul>
+    </div>
+
     <div class="block hidden" id="freeBlock">
       <div class="blockhead">Свободный ответ</div>
       <div class="hero small">
@@ -101,6 +107,25 @@
     </div>
   </section>
 
+  <!-- LESSON: правило перед серией -->
+  <section id="lesson" class="hidden screen">
+    <div class="studybar">
+      <button class="ghost" id="lExit">Закрыть</button>
+    </div>
+    <div class="card">
+      <div class="situation">Работа над ошибками · правило</div>
+      <div class="prompt" id="lTitle"></div>
+      <p class="formula" id="lFormula" lang="en"></p>
+      <ul class="rules" id="lRule"></ul>
+      <div class="blockhead" id="lMineHead">Как ты говорил</div>
+      <ul class="errors" id="lMistakes"></ul>
+      <div class="reveal">
+        <button class="primary" id="lStart">Тренировать</button>
+        <div class="hint" id="lHint"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- TRAIN: sentences -->
   <section id="train" class="hidden screen">
     <div class="studybar">
@@ -149,7 +174,8 @@
   <section id="done" class="hidden done">
     <h2 id="doneTitle">На сегодня всё</h2>
     <p id="doneText"></p>
-    <button class="primary" id="back">На главную</button>
+    <button class="primary" id="again">Ещё раз эту серию</button>
+    <button class="primary alt" id="back">На главную</button>
   </section>
 </div>
 
@@ -178,6 +204,7 @@
 
 <script src="config.js"></script>
 <script src="questions.js"></script>
+<script src="drills.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

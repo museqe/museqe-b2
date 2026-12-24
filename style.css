@@ -55,6 +55,11 @@ textarea{resize:none;font-size:1.1rem;line-height:1.4;margin-bottom:12px;backgro
 .weak{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .weak li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .weak li span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+.blocknote{font-size:.9rem;color:var(--muted);margin:0 0 10px}
+.drills{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.drills button{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:13px 0;text-align:left}
+.drills button span:last-child{color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.drills button.ok span:last-child{color:var(--know)}
 .sync{margin-top:auto;padding-top:12px;font-size:.85rem;color:var(--muted);display:flex;justify-content:space-between;gap:12px;align-items:center}
 .sync button{background:none;border:0;padding:0;color:var(--focus);font-weight:600}
 .notice{border-left:3px solid var(--unsure);padding:10px 12px;background:var(--surface);border-radius:0 10px 10px 0;font-size:.9rem;margin-bottom:20px}
@@ -99,10 +104,18 @@ textarea{resize:none;font-size:1.1rem;line-height:1.4;margin-bottom:12px;backgro
 .errors .cat{font-size:.75rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .note{font-size:.9rem;color:var(--muted);margin:0 0 14px}
 
+/* lesson */
+.formula{font:600 1.5rem/1.3 var(--serif);letter-spacing:-.01em;margin:14px 0 4px;overflow-wrap:anywhere}
+.rules{margin:10px 0 22px;padding-left:1.1em}
+.rules li{margin-bottom:8px}
+#lesson .errors{margin-bottom:0}
+#lesson .errors li{margin-bottom:10px}
+
 /* done */
 .done{flex:1;display:flex;flex-direction:column;justify-content:center}
 .done h2{font:600 2.2rem/1.15 var(--serif);margin:0 0 10px}
 .done p{color:var(--muted);margin:0 0 26px}
+.done .primary+.primary{margin-top:10px}
 
 /* settings */
 .sheet{position:fixed;inset:0;background:rgba(10,14,20,.45);display:flex;align-items:flex-end;justify-content:center;z-index:5}

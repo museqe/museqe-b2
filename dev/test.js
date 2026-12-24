@@ -25,7 +25,7 @@ test("setup: листы, задания, ключ", () => {
   const g = fresh();
   ["tasks", "progress", "mistakes", "days"].forEach(s => assert(g.sheets[s], s));
   assert.strictEqual(g.sheets.tasks._data.length, g.api.TASKS.length + 1);
-  assert.strictEqual(g.api.TASKS.length, 52);
+  assert.strictEqual(g.api.TASKS.length, 104);
   assert(g.props.APP_KEY.length >= 32);
   assert.strictEqual(g.api.TASKS.slice(0, 4).map(t => t[2]).join(), "tenses,verb_patterns,conditionals,prepositions");
 });
@@ -55,7 +55,7 @@ test("sync: колода, задания, запись и слияние про�
     meta: { day: today, newToday: 2, cardsToday: 2, sentToday: 0 } } });
   assert.strictEqual(a.deck.length, 1);
   assert.strictEqual(a.deck[0].phrase, "Hello there.");
-  assert.strictEqual(a.tasks.length, 52);
+  assert.strictEqual(a.tasks.length, 104);
   assert.strictEqual(g.sheets.progress._data.length, 3);
   // второй клиент: p1 новее, p2 старее, p3 новая
   const b = g.api.post({ action: "sync", auth, progress: { cards: { p1: { i: 0, e: 2.1, r: 0, due: 300, t: 30 }, p2: { i: 1, e: 2, r: 1, due: 50, t: 5 }, p3: { i: 1, e: 2.3, r: 1, due: 400, t: 40 } },

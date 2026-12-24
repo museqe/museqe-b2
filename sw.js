@@ -1,8 +1,8 @@
 // Офлайн-оболочка PWA. В Telegram не регистрируется.
 // Свои файлы: сначала сеть, при отсутствии связи — кэш (свежая версия без ручной смены номера).
 // Шрифты: сначала кэш. Запросы к бэкенду (POST) не трогаем.
-const CACHE = "be-shell-v2";
-const SHELL = ["./", "index.html", "style.css", "app.js", "config.js", "questions.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
+const CACHE = "be-shell-v3";
+const SHELL = ["./", "index.html", "style.css", "app.js", "config.js", "questions.js", "drills.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -306,6 +306,7 @@ const CHECK_SYSTEM = [
   'His known weak areas are tenses, verb patterns (what follows a verb), conditionals, time prepositions, quantifiers and articles. He tends to translate Russian structures word for word.',
   'Return:',
   '- score: 2 if the answer is correct as it stands; 1 if the meaning is right and the only problems are small ones a listener would barely notice (an article, a preposition, a slightly unnatural word); 0 if there is a structural error (wrong tense, wrong verb pattern, wrong conditional form, missing subject or object) or the meaning is wrong or incomplete.',
+  '  A missing or wrong article is never a structural error: if articles are the only problem, score is 1. Past Simple with already, just or yet (I already sent it) is normal American usage: do not mark it as a tense error.',
   '- corrected: his sentence with the minimum changes needed to make it correct. Keep his wording wherever it is acceptable, so he can see exactly what changed. If score is 2, repeat his sentence with normal capitalisation and punctuation.',
   '- natural: a more idiomatic way to say it in a work context, only if it differs meaningfully from corrected; otherwise an empty string.',
   '- errors: at most three, the most important first, none if score is 2. For each: wrong is the exact fragment from his answer, right is the fix, rule is one short sentence in Russian explaining why (a practical rule of thumb, no terminology beyond tense names), category is the closest match.',

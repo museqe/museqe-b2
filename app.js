@@ -44,6 +44,15 @@ function normMeta(m){
 let settings = Object.assign({ newPerDay: 8, sentPerDay: 5, freePerDay: 2 }, lsGet("settings", {}));
 // Вопросы «Свободного ответа» лежат в questions.js; прогресс по ним — в том же progress.cards, id "q…".
 const questions = (window.QUESTIONS || []).filter(x => x && x.q).map(x => ({ id: hash(x.q, "q"), q: x.q, ru: x.ru || "", topic: x.topic || "" }));
+// Серии «Работа над ошибками» лежат в drills.js. Их предложения — такие же задания тренажёра (id "t…"),
+// но в общую очередь не попадают: серия запускается сама, со своего экрана с правилом.
+const DRILL_N = 6;
+const drills = (window.DRILLS || []).filter(d => d && d.id && d.items && d.items.length).map(d => {
+  const o = { id: d.id, title: d.title || d.id, rule: d.rule || [], formula: d.formula || "", mistakes: d.mistakes || [] };
+  o.items = d.items.map(x => ({ id: hash(x[0], "t"), ru: x[0], en: x[1], focus: "drill:" + d.id,
+    note: o.formula ? "Образец: " + o.formula : "", drill: o }));
+  return o;
+});
 let deck = lsGet("deck", []);
 let tasks = lsGet("tasks", []);
 let server = lsGet("server", { stats:{}, streak:0, remindHours:"9,14,20" });
@@ -190,15 +199,34 @@ function buildQueue(all){
 }
 function sentLeft(){ resetDay(); return Math.max(0, settings.sentPerDay - progress.meta.sentToday); }
 function freeLeft(){ resetDay(); return questions.length ? Math.max(0, settings.freePerDay - progress.meta.freeToday) : 0; }
-// Очередь тренажёра: просроченные, затем новые, затем те, чей срок ещё не подошёл.
+// Очередь тренажёра: до 40% просроченных (минимум одно), остальное — новые; если новых не хватает,
+// добираем просроченными, затем теми, чей срок ещё не подошёл. Иначе проваленные задания
+// занимают все места и новые не появляются никогда. Сессия начинается с нового и чередуется
+// со старым: одно и то же проваленное предложение первым номером отбивает желание продолжать.
 function pickQueue(list, n){
   const now = Date.now();
   const seen = list.filter(t => progress.cards[t.id]).sort((a,b) => progress.cards[a.id].due - progress.cards[b.id].due);
   const due = seen.filter(t => progress.cards[t.id].due <= now);
   const fresh = list.filter(t => !progress.cards[t.id]);
   const later = seen.filter(t => progress.cards[t.id].due > now);
-  return due.concat(fresh, later).slice(0, n);
+  const k = Math.max(1, Math.floor(n * 0.4));
+  const old = due.slice(0, k), pool = fresh.concat(due.slice(k), later), out = [];
+  while(out.length < n && (pool.length || old.length)){
+    if(pool.length) out.push(pool.shift());
+    if(out.length < n && old.length) out.push(old.shift());
+  }
+  return out;
 }
+// Серия: сначала предложения, которых ещё не было, затем самые слабые.
+function buildDrillQueue(d){
+  const seen = d.items.filter(t => progress.cards[t.id]).sort((a,b) => {
+    const x = progress.cards[a.id], y = progress.cards[b.id];
+    return (x.i - y.i) || ((x.t || 0) - (y.t || 0));
+  });
+  return d.items.filter(t => !progress.cards[t.id]).concat(seen).slice(0, DRILL_N);
+}
+// Сколько предложений серии в последний раз сказаны без грубой ошибки.
+function drillRight(d){ return d.items.filter(t => { const s = progress.cards[t.id]; return s && s.r > 0; }).length; }
 function buildTrainQueue(){ return pickQueue(tasks, sentLeft() || settings.sentPerDay); }
 function buildFreeQueue(){ return pickQueue(questions, freeLeft() || settings.freePerDay || 2); }
 function leftParts(){
@@ -238,6 +266,18 @@ function updateStats(){
   $("startTrain").textContent = !tasks.length ? "Нет заданий" : left ? "Строить предложения" : "Ещё " + settings.sentPerDay;
   $("startTrain").classList.toggle("alt", !left && !!tasks.length);
 
+  $("drillBlock").classList.toggle("hidden", !drills.length);
+  $("drills").innerHTML = "";
+  drills.forEach(d => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    const a = document.createElement("span"), n2 = document.createElement("span");
+    const right = drillRight(d);
+    a.textContent = d.title; n2.textContent = "верно " + right + " из " + d.items.length;
+    b.classList.toggle("ok", right === d.items.length);
+    b.appendChild(a); b.appendChild(n2); b.onclick = () => openLesson(d);
+    li.appendChild(b); $("drills").appendChild(li);
+  });
+
   const fDone = progress.meta.freeToday, fLeft = freeLeft();
   $("freeBlock").classList.toggle("hidden", !questions.length);
   $("freeDone").textContent = fDone;
@@ -270,11 +310,11 @@ $("topic").addEventListener("change", updateStats);
 let screen = "home";
 function show(id){
   screen = id;
-  ["home","study","train","done"].forEach(s => $(s).classList.toggle("hidden", s !== id));
+  ["home","lesson","study","train","done"].forEach(s => $(s).classList.toggle("hidden", s !== id));
   if(tg && tg.BackButton){ if(id === "home") tg.BackButton.hide(); else tg.BackButton.show(); }
   window.scrollTo(0, 0);
 }
-function goHome(){ speechStop(); show("home"); updateStats(); if(dirty) sync(); }
+function goHome(){ speechStop(); tDrill = null; show("home"); updateStats(); if(dirty) sync(); }
 
 function speechStop(){ try{ if("speechSynthesis" in window) speechSynthesis.cancel(); }catch(e){} }
 function speak(text){
@@ -338,6 +378,11 @@ function finish(kind){
     $("bar").style.width = "100%";
     title = "Фразы повторены"; head = "Пройдено карточек: " + doneCount + ".";
     tail = " Следующее повторение появится само, когда подойдёт срок.";
+  } else if(tDrill){
+    $("tBar").style.width = "100%";
+    title = "Серия пройдена"; head = "«" + tDrill.title + "»: верно с первого раза " + tRight + " из " + tDone + ".";
+    head += tRight >= tDone - 1 ? " Правило держится — вернись к серии через пару дней." : " Пройди серию ещё раз, пока не будет чисто.";
+    tail = " Норма на сегодня выполнена.";
   } else if(tMode === "free"){
     $("tBar").style.width = "100%";
     title = "Ответы разобраны"; head = "Разобрано ответов: " + tDone + ".";
@@ -347,7 +392,10 @@ function finish(kind){
     title = "Предложения готовы"; head = "Разобрано предложений: " + tDone + ".";
     tail = " Ошибочные вернутся на повторение сами.";
   }
-  $("doneTitle").textContent = rest ? title : "На сегодня всё";
+  const drill = kind === "train" && tDrill;
+  $("again").classList.toggle("hidden", !drill);
+  $("back").classList.toggle("alt", !!drill);
+  $("doneTitle").textContent = rest || drill ? title : "На сегодня всё";
   $("doneText").textContent = head + (rest ? " Осталось на сегодня: " + rest + "." : tail);
   show("done");
   sync();
@@ -361,10 +409,32 @@ $("back").onclick = goHome;
 
 /* ---------- sentence trainer ---------- */
 // Один экран на два упражнения: tMode "sent" — перевод предложения, "free" — свободный ответ на вопрос.
+// tDrill — серия «Работы над ошибками», если предложения идут из неё, а не из общей очереди.
 let tQueue = [], tTotal = 0, tDone = 0, tCur = null, tGrade = null, tBusy = false, tSeen = {}, tSpeakText = "", tMode = "sent";
-function startTrain(mode){
+let tDrill = null, tRight = 0, lesson = null;
+function openLesson(d){
+  lesson = d;
+  $("lTitle").textContent = d.title;
+  $("lFormula").textContent = d.formula; $("lFormula").classList.toggle("hidden", !d.formula);
+  $("lRule").innerHTML = "";
+  d.rule.forEach(r => { const li = document.createElement("li"); li.textContent = r; $("lRule").appendChild(li); });
+  $("lMineHead").classList.toggle("hidden", !d.mistakes.length);
+  $("lMistakes").innerHTML = "";
+  d.mistakes.forEach(m => {
+    const li = document.createElement("li"), fix = document.createElement("div"), s = document.createElement("s");
+    fix.className = "fix"; fix.lang = "en"; s.textContent = m[0];
+    fix.appendChild(s); fix.appendChild(document.createElement("br")); fix.appendChild(document.createTextNode(m[1]));
+    li.appendChild(fix); $("lMistakes").appendChild(li);
+  });
+  const n = buildDrillQueue(d).length;
+  $("lStart").textContent = "Тренировать: " + n + " " + plural(n, "предложение", "предложения", "предложений");
+  $("lHint").textContent = "Предложения короткие, говори вслух. Они идут в счёт дневной нормы.";
+  show("lesson");
+}
+function startTrain(mode, drill){
   tMode = mode === "free" ? "free" : "sent";
-  tQueue = tMode === "free" ? buildFreeQueue() : buildTrainQueue(); tTotal = tQueue.length; tDone = 0; tSeen = {};
+  tDrill = tMode === "sent" && drill ? drill : null; tRight = 0;
+  tQueue = tDrill ? buildDrillQueue(tDrill) : tMode === "free" ? buildFreeQueue() : buildTrainQueue(); tTotal = tQueue.length; tDone = 0; tSeen = {};
   if(!tTotal) return;
   show("train"); nextTask();
 }
@@ -373,7 +443,7 @@ function nextTask(){
   tCur = tQueue.shift(); tGrade = null;
   const free = tMode === "free";
   $("tFocus").textContent = free ? "Ответь по-английски, 2–4 предложения" + (tCur.topic ? " · " + tCur.topic : "")
-    : "Переведи на английский · " + (CATS[tCur.focus] || CATS.other);
+    : "Переведи на английский · " + (tCur.drill ? tCur.drill.title : CATS[tCur.focus] || CATS.other);
   $("tPrompt").textContent = free ? tCur.q : tCur.ru;
   $("tPrompt").lang = free ? "en" : "ru";
   $("tSub").textContent = free ? tCur.ru : "";
@@ -469,7 +539,7 @@ function applyGrade(g){
   tSeen[tCur.id] = (tSeen[tCur.id] || 0) + 1;
   progress.cards[tCur.id] = nextState(progress.cards[tCur.id], g);
   const free = tMode === "free";
-  if(first){ if(free) progress.meta.freeToday++; else progress.meta.sentToday++; }
+  if(first){ if(free) progress.meta.freeToday++; else progress.meta.sentToday++; if(g === 2) tRight++; }
   saveProgress();
   // ошибочное предложение возвращается в конец очереди один раз; свободный ответ — нет, он вернётся по сроку
   if(!free && g === 0 && tSeen[tCur.id] < 2){ tQueue.push(tCur); tTotal = Math.max(tTotal, tDone + tQueue.length); }
@@ -479,6 +549,9 @@ function applyGrade(g){
 }
 $("startTrain").onclick = () => startTrain("sent");
 $("startFree").onclick = () => startTrain("free");
+$("lStart").onclick = () => { if(lesson) startTrain("sent", lesson); };
+$("lExit").onclick = goHome;
+$("again").onclick = () => { if(tDrill) startTrain("sent", tDrill); };
 $("tCheck").onclick = checkAnswer;
 $("tSkip").onclick = () => {
   if(tMode === "free"){
@@ -565,7 +638,7 @@ function setupTelegram(){
   tg.onEvent("themeChanged", paint);
   tg.BackButton.onClick(goHome);
   try{ if(tg.disableVerticalSwipes) tg.disableVerticalSwipes(); }catch(e){}
-  ["exit","tExit"].forEach(id => $(id).classList.add("hidden"));
+  ["exit","tExit","lExit"].forEach(id => $(id).classList.add("hidden"));
   tg.ready(); tg.expand();
 }
 async function boot(){
