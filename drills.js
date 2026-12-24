@@ -1,8 +1,64 @@
 // Серии «Работа над ошибками»: одно правило и десять коротких предложений на него.
 // Собраны по журналу mistakes за 18–24 декабря 2026: в mine — реальные ответы, в fix — как надо.
+// been и had — по журналу и тренировкам в чате с Claude 24 декабря 2026.
 // Порядок серий — по частоте ошибки. id предложения = "t" + djb2(ru), прогресс лежит в progress.cards.
 // В журнал mistakes такие проверки пишутся с focus = "drill:<id серии>".
 window.DRILLS = [
+  {
+    id: "been",
+    title: "Сделал сам или сделали со мной",
+    rule: [
+      "Спроси: кто делает? Делаю я сам — have + третья форма, без been: I have sent it.",
+      "Сделали со мной или с вещью — have + been + третья форма: I have been sent it, it has been signed.",
+      "He, she, it, the client, the report — has. Они и всё во множественном числе — have."
+    ],
+    formula: "I have paid. / I have been paid.",
+    mistakes: [
+      ["I have been sent to you the presentation", "I have sent you the presentation"],
+      ["I have been already finished the report", "I have already finished the report"],
+      ["The report have checked", "The report has been checked"],
+      ["The manager weren't sent report yet", "The manager hasn't been sent the report yet"]
+    ],
+    items: [
+      ["Мы уже заплатили.", "We've already paid."],
+      ["Нам уже заплатили.", "We've already been paid."],
+      ["Я уже отправил отчёт.", "I've already sent the report."],
+      ["Мне уже отправили отчёт.", "I've already been sent the report."],
+      ["Я ещё не позвонил клиенту.", "I haven't called the client yet."],
+      ["Клиенту ещё не позвонили.", "The client hasn't been called yet."],
+      ["Договор ещё не подписали.", "The contract hasn't been signed yet."],
+      ["Бюджет уже утвердили.", "The budget has already been approved."],
+      ["Менеджер ещё не проверил цифры.", "The manager hasn't checked the figures yet."],
+      ["Дилеру уже отправили лиды.", "The dealer has already been sent the leads."]
+    ]
+  },
+  {
+    id: "had",
+    title: "Have или had",
+    rule: [
+      "Had — только когда в предложении есть второе событие в прошлом, а это случилось раньше него.",
+      "Перед had спроси «раньше чего?». Ответа нет — ставь have или has.",
+      "Второе событие остаётся в простом прошедшем: when I called, when he arrived."
+    ],
+    formula: "He has left. / When I called, he had left.",
+    mistakes: [
+      ["We had not been paid for ads yet", "We haven't been paid for the ads yet"],
+      ["When I called the bill has been payed", "When I called, the bill had been paid"],
+      ["When client came the contract had not signed yet", "When the client came, the contract had not been signed yet"]
+    ],
+    items: [
+      ["Он уже ушёл.", "He has already left."],
+      ["Когда я позвонил, он уже ушёл.", "When I called, he had already left."],
+      ["Машину уже продали.", "The car has already been sold."],
+      ["Когда клиент приехал, машину уже продали.", "When the client arrived, the car had already been sold."],
+      ["Нам ещё не заплатили за рекламу.", "We haven't been paid for the ads yet."],
+      ["Когда я позвонил, нам ещё не заплатили.", "When I called, we hadn't been paid yet."],
+      ["Отчёт ещё не проверили.", "The report hasn't been checked yet."],
+      ["Когда директор спросил, отчёт уже проверили.", "When the director asked, the report had already been checked."],
+      ["Когда я пришёл, встреча уже началась.", "When I arrived, the meeting had already started."],
+      ["Когда мы запустили рекламу, бюджет уже потратили.", "When we launched the ads, the budget had already been spent."]
+    ]
+  },
   {
     id: "give",
     title: "Send, give, show: кому → что",
